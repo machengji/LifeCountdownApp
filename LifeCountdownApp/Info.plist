@@ -22,6 +22,19 @@
     <string>1</string>
     <key>LSRequiresIPhoneOS</key>
     <true/>
+    <key>NSSupportsLiveActivities</key>
+    <true/>
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLName</key>
+            <string>com.lifecountdown.app</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>lifecountdown</string>
+            </array>
+        </dict>
+    </array>
     <key>CFBundleIcons</key>
     <dict>
         <key>CFBundlePrimaryIcon</key>

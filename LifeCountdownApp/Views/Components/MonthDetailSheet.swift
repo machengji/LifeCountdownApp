@@ -1,11 +1,16 @@
 import SwiftUI
 
-/// 点击人生格子弹出的月份详情
+/// 点击人生格子弹出的月份详情（Liquid Glass 液态玻璃统一版）
 struct MonthDetailSheet: View {
     let monthIndex: Int
     let birthDate: Date
     let currentPassedMonths: Int
+    @ObservedObject var settings = AppSettings.shared
     @Environment(\.dismiss) private var dismiss
+    
+    private var theme: AppThemeStyle {
+        settings.themeStyle
+    }
     
     private var monthYear: Int {
         monthIndex / 12
@@ -27,47 +32,56 @@ struct MonthDetailSheet: View {
         monthIndex == currentPassedMonths
     }
     
+    private var statusColor: Color {
+        if isCurrent { return theme.accentColor }
+        if isPassed { return .white.opacity(0.75) }
+        return Color(red: 0.35, green: 0.78, blue: 1.0)
+    }
+    
     var body: some View {
         NavigationStack {
-            VStack(spacing: 24) {
-                // 图标与状态标识
-                ZStack {
-                    Circle()
-                        .fill(isCurrent ? Color.orange.opacity(0.15) : (isPassed ? Color.secondary.opacity(0.1) : Color.blue.opacity(0.1)))
-                        .frame(width: 80, height: 80)
-                    
-                    Image(systemName: isCurrent ? "sparkles" : (isPassed ? "checkmark" : "hourglass.badge.plus"))
-                        .font(.system(size: 36, weight: .semibold))
-                        .foregroundColor(isCurrent ? .orange : (isPassed ? .secondary : .blue))
-                }
-                .padding(.top, 20)
+            ZStack {
+                StarlightAmbientBackground(theme: theme)
                 
-                VStack(spacing: 8) {
-                    Text("人生第 \(monthIndex + 1) 个月")
-                        .font(.system(size: 22, weight: .bold, design: .rounded))
+                VStack(spacing: 22) {
+                    // 图标与状态标识
+                    ZStack {
+                        Circle()
+                            .fill(statusColor.opacity(0.18))
+                            .frame(width: 78, height: 78)
+                        
+                        Image(systemName: isCurrent ? "sparkles" : (isPassed ? "checkmark" : "hourglass.badge.plus"))
+                            .font(.system(size: 32, weight: .semibold))
+                            .foregroundColor(statusColor)
+                    }
+                    .padding(.top, 16)
                     
-                    Text("\(monthYear) 岁零 \(monthOffset) 个月")
-                        .font(.system(size: 15))
-                        .foregroundColor(.secondary)
-                }
-                
-                // 对应历法与状态信息
-                VStack(spacing: 12) {
-                    InfoRow(label: "对应历法年月", value: formattedDate(targetMonthDate))
-                    InfoRow(label: "当前状态", value: isCurrent ? "⚡ 正在度过中" : (isPassed ? "已成回忆" : "⏳ 尚未抵达"))
-                    InfoRow(label: "人生阶段", value: lifeStageName(age: monthYear))
+                    VStack(spacing: 6) {
+                        Text("人生第 \(monthIndex + 1) 个月")
+                            .font(.system(size: 22, weight: .bold, design: .rounded))
+                            .foregroundColor(.white)
+                        
+                        Text("\(monthYear) 岁零 \(monthOffset) 个月")
+                            .font(.system(size: 14))
+                            .foregroundColor(.white.opacity(0.65))
+                    }
+                    
+                    // 对应历法与状态信息
+                    VStack(spacing: 12) {
+                        InfoRow(label: "对应历法年月", value: formattedDate(targetMonthDate))
+                        InfoRow(label: "当前状态", value: isCurrent ? "⚡ 正在度过中" : (isPassed ? "已成回忆" : "⏳ 尚未抵达"))
+                        InfoRow(label: "人生阶段", value: lifeStageName(age: monthYear))
+                    }
+                    .padding(16)
+                    .liquidGlassCard(cornerRadius: 18, tint: theme.glassTint)
+                    
+                    Spacer()
                 }
                 .padding()
-                .background(
-                    RoundedRectangle(cornerRadius: 16)
-                        .fill(Color(UIColor.secondarySystemGroupedBackground))
-                )
-                
-                Spacer()
             }
-            .padding()
             .navigationTitle("时间格印记")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("关闭") {
@@ -76,6 +90,7 @@ struct MonthDetailSheet: View {
                 }
             }
         }
+        .preferredColorScheme(.dark)
         .presentationDetents([.medium])
     }
     
@@ -105,11 +120,11 @@ private struct InfoRow: View {
         HStack {
             Text(label)
                 .font(.system(size: 14))
-                .foregroundColor(.secondary)
+                .foregroundColor(.white.opacity(0.62))
             Spacer()
             Text(value)
-                .font(.system(size: 14, weight: .medium))
-                .foregroundColor(.primary)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundColor(.white)
         }
     }
 }

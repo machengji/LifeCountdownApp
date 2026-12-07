@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LifeCountdown · iOS 26/27 Liquid Glass 极简通透小组件预览</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Rounded", "PingFang SC", sans-serif;
+        }
+
+        body {
+            min-height: 100vh;
+            background: radial-gradient(circle at 18% 20%, #3a2359 0%, #101526 48%, #070a12 100%);
+            color: #fff;
+            padding: 28px 20px 60px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: background 0.5s ease;
+        }
+
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            justify-content: center;
+            padding: 12px 18px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(22px) saturate(160%);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            margin-bottom: 26px;
+        }
+
+        .toolbar label {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.72);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .toolbar input, .toolbar select {
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            color: #fff;
+            border-radius: 8px;
+            padding: 4px 8px;
+            font-size: 12px;
+            outline: none;
+        }
+
+        .toolbar select option {
+            background: #141824;
+            color: #fff;
+        }
+
+        .title-area {
+            text-align: center;
+            margin-bottom: 24px;
+        }
+
+        .title-area h1 {
+            font-size: 22px;
+            font-weight: 700;
+            letter-spacing: -0.3px;
+        }
+
+        .title-area p {
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.60);
+            margin-top: 6px;
+        }
+
+        /* 模拟 iPhone 桌面壁纸容器 */
+        .wallpaper-stage {
+            width: 100%;
+            max-width: 960px;
+            border-radius: 36px;
+            padding: 36px 28px;
+            background:
+                radial-gradient(circle at 82% 16%, rgba(255, 92, 148, 0.42), transparent 46%),
+                radial-gradient(circle at 14% 84%, rgba(255, 173, 51, 0.34), transparent 48%),
+                radial-gradient(circle at 52% 48%, rgba(86, 155, 255, 0.25), transparent 60%),
+                linear-gradient(145deg, #161b30 0%, #0b0f1b 100%);
+            box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 28px;
+            justify-content: center;
+            align-items: flex-start;
+        }
+
+        .widget-wrap {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .widget-label {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.62);
+            letter-spacing: 0.3px;
+        }
+
+        /* 液态玻璃小组件基础壳 */
+        .glass-widget {
+            position: relative;
+            border-radius: 24px;
+            overflow: hidden;
+            background: var(--w-bg, rgba(16, 20, 34, 0.72));
+            backdrop-filter: blur(28px) saturate(180%);
+            -webkit-backdrop-filter: blur(28px) saturate(180%);
+            box-shadow:
+                0 18px 40px rgba(0, 0, 0, 0.36),
+                inset 0 1px 0 rgba(255, 255, 255, 0.22);
+        }
+
+        .glass-widget::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background:
+                radial-gradient(circle at 92% 8%, var(--glow-1, rgba(255, 89, 148, 0.20)), transparent 55%),
+                radial-gradient(circle at 8% 92%, var(--glow-2, rgba(255, 173, 51, 0.14)), transparent 55%);
+        }
+
+        .glass-capsule {
+            background: rgba(255, 255, 255, 0.10);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 999px;
+        }
+
+        .glass-subcard {
+            background: rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(18px);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 18px;
+        }
+
+        /* 2x2 Small */
+        .w-small {
+            width: 170px;
+            height: 170px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        /* 2x4 Medium */
+        .w-medium {
+            width: 364px;
+            height: 170px;
+            padding: 15px 17px;
+            display: flex;
+            align-items: center;
+            gap: 18px;
+        }
+
+        /* 4x4 Large */
+        .w-large {
+            width: 364px;
+            height: 364px;
+            padding: 18px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .num-hero {
+            font-weight: 800;
+            background: linear-gradient(180deg, #ffffff 0%, rgba(255, 255, 255, 0.82) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            line-height: 1.05;
+        }
+
+        .ring-wrap {
+            position: relative;
+            width: 82px;
+            height: 82px;
+            flex-shrink: 0;
+        }
+
+        .ring-wrap svg {
+            transform: rotate(-90deg);
+            filter: drop-shadow(0 0 8px var(--ring-shadow, rgba(255, 89, 148, 0.42)));
+        }
+
+        .ring-center {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .dots-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+        }
+
+        .dot {
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.14);
+        }
+
+        .dot.passed {
+            background: var(--accent, #ff5994);
+            opacity: 0.68;
+        }
+
+        .dot.current {
+            width: 7px;
+            height: 7px;
+            background: var(--accent-2, #ffad38);
+            box-shadow: 0 0 8px var(--accent-2, #ffad38);
+        }
+    </style>
+</head>
+<body>
+    <div class="title-area">
+        <h1>iOS 26/27 Liquid Glass 极简通透风 · 小组件 1:1 预览</h1>
+        <p>做减法 · 大留白 · 超大高对比数字 · 主题色微光随壁纸折射</p>
+    </div>
+
+    <div class="toolbar">
+        <label>主题：
+            <select id="themeSelect">
+                <option value="starlight">星曜流光</option>
+                <option value="obsidian">黑曜液态</option>
+                <option value="aurora">极光薄雾</option>
+                <option value="amber">琥珀暖阳</option>
+            </select>
+        </label>
+        <label>出生日期：<input type="date" id="birthInput" value="2000-01-01"></label>
+        <label>目标年龄：<input type="number" id="ageInput" value="80" min="40" max="120" style="width:56px;"></label>
+        <label>相伴日期：<input type="date" id="togetherInput" value="2025-07-06"></label>
+        <label>伴侣：<input type="text" id="partnerInput" value="TA" style="width:60px;"></label>
+    </div>
+
+    <div class="wallpaper-stage" id="stage">
+        <!-- Small 2x2 -->
+        <div class="widget-wrap">
+            <div class="glass-widget w-small">
+                <div style="display:flex; justify-content:space-between; align-items:center; z-index:1;">
+                    <span style="font-size:12px; color:var(--accent-2, #ffad38);">⏳</span>
+                    <span class="glass-capsule" id="sPercent" style="font-size:10px; font-weight:700; padding:3px 8px;">26%</span>
+                </div>
+                <div style="z-index:1;">
+                    <div style="display:flex; align-items:baseline; gap:4px;">
+                        <span class="num-hero" id="sDays" style="font-size:34px;">19512</span>
+                        <span style="font-size:12px; font-weight:700; color:var(--accent-2, #ffad38);">天</span>
+                    </div>
+                    <div id="sSub" style="font-size:10px; color:rgba(255,255,255,0.56); margin-top:2px;">余生 · 目标 80 岁</div>
+                </div>
+                <div class="glass-capsule" style="z-index:1; padding:5px 9px; font-size:10.5px; font-weight:700; display:flex; align-items:center; gap:5px;">
+                    <span style="color:var(--accent, #ff5994);">♥</span>
+                    <span id="sTogether">相伴 519 天</span>
+                </div>
+            </div>
+            <span class="widget-label">2×2 小号组件 · 极简数字锚点</span>
+        </div>
+
+        <!-- Medium 2x4 -->
+        <div class="widget-wrap">
+            <div class="glass-widget w-medium">
+                <div class="ring-wrap" style="z-index:1;">
+                    <svg width="82" height="82" viewBox="0 0 82 82">
+                        <defs>
+                            <linearGradient id="ringGradM" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" id="mStop1" stop-color="#ffad38"/>
+                                <stop offset="100%" id="mStop2" stop-color="#ff5994"/>
+                            </linearGradient>
+                        </defs>
+                        <circle cx="41" cy="41" r="35" fill="none" stroke="rgba(255,255,255,0.10)" stroke-width="7"/>
+                        <circle id="mArc" cx="41" cy="41" r="35" fill="none" stroke="url(#ringGradM)" stroke-width="7" stroke-linecap="round" stroke-dasharray="219.9" stroke-dashoffset="150"/>
+                    </svg>
+                    <div class="ring-center">
+                        <span id="mPercent" style="font-size:14px; font-weight:800;">26.4%</span>
+                        <span style="font-size:9px; color:rgba(255,255,255,0.55);">已走过</span>
+                    </div>
+                </div>
+                <div style="flex:1; display:flex; flex-direction:column; justify-content:space-between; height:100%; z-index:1;">
+                    <div>
+                        <div style="font-size:10.5px; color:rgba(255,255,255,0.58);">余生尚存</div>
+                        <div style="display:flex; align-items:baseline; gap:4px;">
+                            <span class="num-hero" id="mDays" style="font-size:32px;">19512</span>
+                            <span style="font-size:12px; font-weight:700; color:var(--accent-2, #ffad38);">天</span>
+                        </div>
+                    </div>
+                    <div class="glass-capsule" style="padding:6px 10px; display:flex; justify-content:space-between; align-items:center; font-size:10.5px;">
+                        <span id="mTogether" style="font-weight:700;">♥ 与TA相伴 519 天</span>
+                        <span id="mAnni" style="color:var(--accent-2, #ffad38); font-size:9.5px; font-weight:600;">2周年剩210天</span>
+                    </div>
+                    <div style="font-size:9.5px; color:rgba(255,255,255,0.52); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                        向死而生，珍惜眼前的每一个当下。
+                    </div>
+                </div>
+            </div>
+            <span class="widget-label">2×4 中号组件 · 发光环 × 极简双核</span>
+        </div>
+
+        <!-- Large 4x4 -->
+        <div class="widget-wrap">
+            <div class="glass-widget w-large">
+                <div style="display:flex; justify-content:space-between; align-items:center; z-index:1;">
+                    <div>
+                        <div id="lTitle" style="font-size:11px; font-weight:600; color:rgba(255,255,255,0.58);">人生倒计时 · 目标 80 岁</div>
+                        <div style="display:flex; align-items:baseline; gap:4px; margin:3px 0;">
+                            <span class="num-hero" id="lDays" style="font-size:40px;">19512</span>
+                            <span style="font-size:14px; font-weight:700; color:var(--accent-2, #ffad38);">天</span>
+                        </div>
+                        <div id="lPassed" style="font-size:10.5px; color:rgba(255,255,255,0.55);">已走过 9,708 天 · 今日剩 14h</div>
+                    </div>
+                    <div class="ring-wrap">
+                        <svg width="84" height="84" viewBox="0 0 82 82">
+                            <circle cx="41" cy="41" r="35" fill="none" stroke="rgba(255,255,255,0.10)" stroke-width="7.5"/>
+                            <circle id="lArc" cx="41" cy="41" r="35" fill="none" stroke="url(#ringGradM)" stroke-width="7.5" stroke-linecap="round" stroke-dasharray="219.9" stroke-dashoffset="150"/>
+                        </svg>
+                        <div class="ring-center">
+                            <span id="lPercent" style="font-size:14px; font-weight:800;">26.4%</span>
+                            <span style="font-size:9px; color:rgba(255,255,255,0.55);">已度过</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; z-index:1;">
+                    <div class="glass-subcard" style="padding:13px;">
+                        <div id="lPartner" style="font-size:11px; font-weight:600; color:rgba(255,255,255,0.85);">♥ 与TA相伴</div>
+                        <div style="display:flex; align-items:baseline; gap:3px; margin:5px 0;">
+                            <span id="lTogether" style="font-size:24px; font-weight:800;">519</span>
+                            <span style="font-size:11px; font-weight:700; color:var(--accent, #ff5994);">天</span>
+                        </div>
+                        <div id="lAnni" style="font-size:10px; color:rgba(255,255,255,0.58);">2周年剩 210 天</div>
+                    </div>
+
+                    <div class="glass-subcard" style="padding:13px; display:flex; flex-direction:column; justify-content:space-between;">
+                        <div>
+                            <div style="display:flex; justify-content:space-between; font-size:10px; margin-bottom:4px;">
+                                <span id="lYearLabel">2026年</span><span id="lYearRem" style="color:rgba(255,255,255,0.6);">剩24天</span>
+                            </div>
+                            <div style="height:4px; background:rgba(255,255,255,0.12); border-radius:99px; overflow:hidden;">
+                                <div id="lYearBar" style="height:100%; width:93%; background:var(--accent-2, #ffad38); border-radius:99px;"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div style="display:flex; justify-content:space-between; font-size:10px; margin-bottom:4px;">
+                                <span id="lMonthLabel">12月</span><span id="lMonthRem" style="color:rgba(255,255,255,0.6);">剩24天</span>
+                            </div>
+                            <div style="height:4px; background:rgba(255,255,255,0.12); border-radius:99px; overflow:hidden;">
+                                <div id="lMonthBar" style="height:100%; width:22%; background:var(--accent, #ff5994); border-radius:99px;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="z-index:1;">
+                    <div class="dots-row" id="lDots"></div>
+                    <div style="font-size:10.5px; color:rgba(255,255,255,0.58); margin-top:10px;">
+                        “向死而生，专注当下每一个闪光的瞬间。”
+                    </div>
+                </div>
+            </div>
+            <span class="widget-label">4×4 大号组件 · 呼吸感极简旗舰版</span>
+        </div>
+    </div>
+
+    <script>
+        const THEMES = {
+            starlight: { bg: 'rgba(15, 19, 34, 0.72)', a1: '#ff5994', a2: '#ffad38', g1: 'rgba(255, 89, 148, 0.22)', g2: 'rgba(255, 173, 56, 0.14)' },
+            obsidian: { bg: 'rgba(12, 14, 20, 0.76)', a1: '#73b8ff', a2: '#c7d9fa', g1: 'rgba(115, 184, 255, 0.22)', g2: 'rgba(199, 217, 250, 0.14)' },
+            aurora: { bg: 'rgba(10, 26, 32, 0.74)', a1: '#38e6bf', a2: '#52adff', g1: 'rgba(56, 230, 191, 0.22)', g2: 'rgba(82, 173, 255, 0.14)' },
+            amber: { bg: 'rgba(28, 18, 12, 0.76)', a1: '#ff616b', a2: '#ffb340', g1: 'rgba(255, 97, 107, 0.22)', g2: 'rgba(255, 179, 64, 0.16)' }
+        };
+
+        function applyTheme(key) {
+            const t = THEMES[key];
+            const root = document.documentElement.style;
+            root.setProperty('--w-bg', t.bg);
+            root.setProperty('--accent', t.a1);
+            root.setProperty('--accent-2', t.a2);
+            root.setProperty('--glow-1', t.g1);
+            root.setProperty('--glow-2', t.g2);
+            root.setProperty('--ring-shadow', t.g1);
+            document.getElementById('mStop1').setAttribute('stop-color', t.a2);
+            document.getElementById('mStop2').setAttribute('stop-color', t.a1);
+        }
+
+        function render() {
+            const birth = new Date(document.getElementById('birthInput').value);
+            const age = parseInt(document.getElementById('ageInput').value, 10) || 80;
+            const together = new Date(document.getElementById('togetherInput').value);
+            const partner = document.getElementById('partnerInput').value || 'TA';
+            const now = new Date();
+
+            const target = new Date(birth);
+            target.setFullYear(birth.getFullYear() + age);
+            const totalDays = Math.max(1, Math.floor((target - birth) / 86400000));
+            const passedDays = Math.max(0, Math.floor((now - birth) / 86400000));
+            const remDays = Math.max(0, totalDays - passedDays);
+            const ratio = Math.min(1, Math.max(0, passedDays / totalDays));
+
+            const togetherDays = Math.max(0, Math.floor((now - together) / 86400000));
+            const nextAnniYear = Math.floor(togetherDays / 365) + 1;
+            const anniDate = new Date(together);
+            anniDate.setFullYear(together.getFullYear() + nextAnniYear);
+            const untilAnni = Math.max(0, Math.ceil((anniDate - now) / 86400000));
+
+            document.getElementById('sPercent').innerText = (ratio * 100).toFixed(0) + '%';
+            document.getElementById('sDays').innerText = remDays;
+            document.getElementById('sSub').innerText = `余生 · 目标 ${age} 岁`;
+            document.getElementById('sTogether').innerText = `相伴 ${togetherDays} 天`;
+
+            const dash = 219.9 * (1 - ratio);
+            document.getElementById('mArc').style.strokeDashoffset = dash;
+            document.getElementById('lArc').style.strokeDashoffset = dash;
+            document.getElementById('mPercent').innerText = (ratio * 100).toFixed(1) + '%';
+            document.getElementById('lPercent').innerText = (ratio * 100).toFixed(1) + '%';
+            document.getElementById('mDays').innerText = remDays;
+            document.getElementById('lDays').innerText = remDays;
+            document.getElementById('mTogether').innerText = `♥ 与${partner}相伴 ${togetherDays} 天`;
+            document.getElementById('mAnni').innerText = `${nextAnniYear}周年剩${untilAnni}天`;
+
+            document.getElementById('lTitle').innerText = `人生倒计时 · 目标 ${age} 岁`;
+            document.getElementById('lPassed').innerText = `已走过 ${passedDays.toLocaleString()} 天 · 今日剩 ${24 - now.getHours()}h`;
+            document.getElementById('lPartner').innerText = `♥ 与${partner}相伴`;
+            document.getElementById('lTogether').innerText = togetherDays;
+            document.getElementById('lAnni').innerText = `${nextAnniYear}周年剩 ${untilAnni} 天`;
+
+            const startY = new Date(now.getFullYear(), 0, 1);
+            const endY = new Date(now.getFullYear() + 1, 0, 1);
+            const yRatio = (now - startY) / (endY - startY);
+            const yRem = Math.ceil((endY - now) / 86400000);
+            document.getElementById('lYearLabel').innerText = `${now.getFullYear()}年`;
+            document.getElementById('lYearRem').innerText = `剩${yRem}天`;
+            document.getElementById('lYearBar').style.width = `${(yRatio * 100).toFixed(0)}%`;
+
+            const daysInM = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+            const mRem = daysInM - now.getDate();
+            document.getElementById('lMonthLabel').innerText = `${now.getMonth() + 1}月`;
+            document.getElementById('lMonthRem').innerText = `剩${mRem}天`;
+            document.getElementById('lMonthBar').style.width = `${((now.getDate() / daysInM) * 100).toFixed(0)}%`;
+
+            const dotsEl = document.getElementById('lDots');
+            dotsEl.innerHTML = '';
+            const passedDots = Math.round(ratio * 20);
+            for (let i = 0; i < 20; i++) {
+                const d = document.createElement('div');
+                d.className = 'dot' + (i === Math.min(passedDots, 19) ? ' current' : (i < passedDots ? ' passed' : ''));
+                dotsEl.appendChild(d);
+            }
+        }
+
+        document.getElementById('themeSelect').addEventListener('change', (e) => applyTheme(e.target.value));
+        ['birthInput', 'ageInput', 'togetherInput', 'partnerInput'].forEach(id =>
+            document.getElementById(id).addEventListener('input', render)
+        );
+        applyTheme('starlight');
+        render();
+    </script>
+</body>
+</html>

@@ -10,7 +10,9 @@ struct LifeCountdownApp: App {
 }
 
 struct ContentView: View {
+    @ObservedObject var settings = AppSettings.shared
     @State private var selectedTab = 0
+    @State private var showOnboarding = false
     
     var body: some View {
         TabView(selection: $selectedTab) {
@@ -38,6 +40,25 @@ struct ContentView: View {
                 }
                 .tag(3)
         }
-        .tint(.orange)
+        .tint(settings.themeStyle.accentColor)
+        .preferredColorScheme(.dark)
+        .onAppear {
+            if !settings.hasCompletedOnboarding {
+                showOnboarding = true
+            }
+        }
+        .sheet(isPresented: $showOnboarding) {
+            QuickOnboardingSheet()
+        }
+        .onOpenURL { url in
+            guard url.scheme == "lifecountdown" else { return }
+            switch url.host {
+            case "home": selectedTab = 0
+            case "grid": selectedTab = 1
+            case "quotes": selectedTab = 2
+            case "settings": selectedTab = 3
+            default: selectedTab = 0
+            }
+        }
     }
 }

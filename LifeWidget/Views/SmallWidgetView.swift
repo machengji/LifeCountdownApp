@@ -1,97 +1,89 @@
 import SwiftUI
 import WidgetKit
 
-/// 桌面小号小组件 (SystemSmall 2x2) · 星曜高对比度版
+/// 桌面小号小组件 (SystemSmall 2x2) · iOS 26/27 Liquid Glass 极简通透版
 struct SmallWidgetView: View {
     let snapshot: LifeProgressSnapshot
+    var theme: AppThemeStyle = .starlight
     
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 0) {
+            // 顶部：极简标识 + 百分比玻璃微胶囊
             HStack {
-                HStack(spacing: 3) {
-                    Image(systemName: "hourglass")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundColor(Color(red: 1.0, green: 0.68, blue: 0.22))
-                    Text("余生倒计时")
-                        .font(.system(size: 10.5, weight: .bold))
-                        .foregroundColor(.white.opacity(0.85))
-                }
+                Image(systemName: "hourglass")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundColor(theme.accentColor)
+                
                 Spacer()
+                
                 Text(String(format: "%.0f%%", snapshot.lifeProgressRatio * 100))
-                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                    .foregroundColor(Color(red: 1.0, green: 0.68, blue: 0.22))
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .foregroundColor(.white.opacity(0.90))
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .liquidGlassCapsule(tint: theme.glassTint)
             }
             
-            Spacer(minLength: 0)
+            Spacer(minLength: 10)
             
-            // 核心余生天数
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(alignment: .firstTextBaseline, spacing: 2) {
+            // 核心视觉锚点：超大号高对比度余生天数
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 3) {
                     Text("\(snapshot.remainingLifeDays)")
-                        .font(.system(size: 25, weight: .heavy, design: .rounded))
-                        .foregroundColor(.white)
-                        .minimumScaleFactor(0.7)
+                        .font(.system(size: 34, weight: .heavy, design: .rounded))
+                        .foregroundStyle(
+                            LinearGradient(
+                                colors: [.white, .white.opacity(0.84)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                        .minimumScaleFactor(0.65)
                         .lineLimit(1)
+                    
                     Text("天")
-                        .font(.system(size: 10.5, weight: .bold))
-                        .foregroundColor(Color(red: 1.0, green: 0.68, blue: 0.22))
+                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                        .foregroundColor(theme.accentColor)
                 }
-                Text("目标设定 \(snapshot.targetAge) 岁")
-                    .font(.system(size: 8.5, weight: .medium))
-                    .foregroundColor(.white.opacity(0.5))
+                
+                Text("余生 · 目标 \(snapshot.targetAge) 岁")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundColor(.white.opacity(0.55))
             }
             
-            Spacer(minLength: 0)
+            Spacer(minLength: 10)
             
-            // 底部相伴徽章或进度条
+            // 底部：单一极简液态玻璃胶囊
             if let togetherDays = snapshot.togetherDays {
-                HStack(spacing: 4) {
+                HStack(spacing: 5) {
                     Image(systemName: "heart.fill")
-                        .font(.system(size: 9))
-                        .foregroundColor(Color(red: 1.0, green: 0.38, blue: 0.58))
+                        .font(.system(size: 9.5))
+                        .foregroundColor(theme.primaryGlow)
                     Text("相伴 \(togetherDays) 天")
-                        .font(.system(size: 9.5, weight: .bold, design: .rounded))
-                        .foregroundColor(Color(red: 1.0, green: 0.55, blue: 0.70))
+                        .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                        .foregroundColor(.white.opacity(0.92))
                         .lineLimit(1)
                     Spacer(minLength: 0)
                 }
-                .padding(.horizontal, 7)
-                .padding(.vertical, 4)
-                .background(
-                    Capsule()
-                        .fill(Color(red: 1.0, green: 0.35, blue: 0.55).opacity(0.15))
-                )
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5.5)
+                .liquidGlassCapsule(tint: theme.primaryGlow.opacity(0.22))
             } else {
-                VStack(spacing: 4) {
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            Capsule()
-                                .fill(Color.white.opacity(0.12))
-                            Capsule()
-                                .fill(
-                                    LinearGradient(
-                                        colors: [Color(red: 1.0, green: 0.68, blue: 0.20), Color(red: 1.0, green: 0.35, blue: 0.55)],
-                                        startPoint: .leading,
-                                        endPoint: .trailing
-                                    )
-                                )
-                                .frame(width: max(4, min(geo.size.width, geo.size.width * CGFloat(snapshot.lifeProgressRatio))))
-                        }
-                    }
-                    .frame(height: 4)
-                    
-                    HStack {
-                        Text("\(snapshot.currentYear)年剩\(snapshot.yearRemainingDays)天")
-                            .font(.system(size: 8.5, weight: .medium))
-                            .foregroundColor(.white.opacity(0.6))
-                        Spacer()
-                        Text("长按可设相伴")
-                            .font(.system(size: 8))
-                            .foregroundColor(Color(red: 1.0, green: 0.5, blue: 0.65))
-                    }
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(theme.accentColor)
+                        .frame(width: 5, height: 5)
+                    Text("\(snapshot.currentYear)年剩 \(snapshot.yearRemainingDays) 天")
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .foregroundColor(.white.opacity(0.88))
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
                 }
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5.5)
+                .liquidGlassCapsule(tint: theme.glassTint)
             }
         }
-        .padding(12)
+        .padding(14)
     }
 }

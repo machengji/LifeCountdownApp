@@ -1,56 +1,65 @@
 import SwiftUI
 
-/// 900格人生画布视图（支持动态寿命计算，以月份为单位）
-/// 直观展示时光留下的痕迹与未来的无限可能
+/// 900格人生画布视图（Liquid Glass 液态玻璃版）
 struct LifeGridView: View {
     @ObservedObject var settings = AppSettings.shared
     @State private var selectedMonthIndex: Int? = nil
+    @State private var pulseCurrentCell = false
     
-    // 计算当前人生的进度快照
+    private var theme: AppThemeStyle {
+        settings.themeStyle
+    }
+    
     private var snapshot: LifeProgressSnapshot {
         LifeCalculator.calculate(birthDate: settings.birthDate, targetAge: settings.targetAge)
     }
     
-    // 固定的列数（每年12个月，每行展示12个月即1整年，或者24个月/30个月）
-    // 采用每行12列布局，每一行恰好对应人生的一周岁，极其整齐清晰
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 12)
     
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 20) {
-                    // 顶部统计卡片
-                    statsHeaderCard
-                    
-                    // 图例指示条
-                    legendBar
-                    
-                    // 核心网格矩阵
-                    LazyVGrid(columns: columns, spacing: 4) {
-                        ForEach(0..<snapshot.totalMonths, id: \.self) { index in
-                            monthCell(for: index)
-                                .onTapGesture {
-                                    selectedMonthIndex = index
-                                }
+            ZStack {
+                StarlightAmbientBackground(theme: theme)
+                
+                ScrollView {
+                    VStack(spacing: 18) {
+                        // 顶部统计卡片
+                        statsHeaderCard
+                        
+                        // 图例指示条
+                        legendBar
+                        
+                        // 核心网格矩阵
+                        LazyVGrid(columns: columns, spacing: 4) {
+                            ForEach(0..<snapshot.totalMonths, id: \.self) { index in
+                                monthCell(for: index)
+                                    .onTapGesture {
+                                        selectedMonthIndex = index
+                                    }
+                            }
                         }
+                        .padding(14)
+                        .liquidGlassCard(cornerRadius: 20, tint: theme.glassTint)
+                        .padding(.horizontal)
+                        
+                        Text("💡 每行代表一周岁（12个月），点击任意方格查看历法年月与人生阶段")
+                            .font(.system(size: 12))
+                            .foregroundColor(.white.opacity(0.60))
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal)
+                            .padding(.bottom, 20)
                     }
-                    .padding()
-                    .background(
-                        RoundedRectangle(cornerRadius: 18)
-                            .fill(Color(UIColor.secondarySystemGroupedBackground))
-                    )
-                    .padding(.horizontal)
-                    
-                    Text("💡 点击任意方格，查看对应的历法年月与人生阶段")
-                        .font(.system(size: 12))
-                        .foregroundColor(.secondary)
-                        .padding(.bottom, 20)
+                    .padding(.top, 10)
                 }
-                .padding(.top, 10)
             }
-            .background(Color(UIColor.systemGroupedBackground).ignoresSafeArea())
             .navigationTitle("人生小格画布")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarColorScheme(.dark, for: .navigationBar)
+            .onAppear {
+                withAnimation(.easeInOut(duration: 1.5).repeatForever(autoreverses: true)) {
+                    pulseCurrentCell = true
+                }
+            }
             .sheet(item: Binding<IdentifiableInt?>(
                 get: { selectedMonthIndex.map { IdentifiableInt(value: $0) } },
                 set: { selectedMonthIndex = $0?.value }
@@ -62,23 +71,21 @@ struct LifeGridView: View {
                 )
             }
         }
+        .preferredColorScheme(.dark)
     }
     
     // MARK: - 顶部统计卡片
     private var statsHeaderCard: some View {
         HStack(spacing: 16) {
-            statItem(title: "已度过", count: snapshot.passedMonths, unit: "月", color: .gray)
-            Divider().frame(height: 36)
-            statItem(title: "正在度过", count: 1, unit: "月", color: .orange)
-            Divider().frame(height: 36)
-            statItem(title: "余生尚存", count: snapshot.remainingMonths, unit: "月", color: .blue)
+            statItem(title: "已度过", count: snapshot.passedMonths, unit: "月", color: .white.opacity(0.75))
+            Divider().background(Color.white.opacity(0.16)).frame(height: 36)
+            statItem(title: "正在度过", count: 1, unit: "月", color: theme.accentColor)
+            Divider().background(Color.white.opacity(0.16)).frame(height: 36)
+            statItem(title: "余生尚存", count: snapshot.remainingMonths, unit: "月", color: Color(red: 0.35, green: 0.78, blue: 1.0))
         }
         .padding(.vertical, 14)
         .padding(.horizontal, 20)
-        .background(
-            RoundedRectangle(cornerRadius: 16)
-                .fill(Color(UIColor.secondarySystemGroupedBackground))
-        )
+        .liquidGlassCard(cornerRadius: 18, tint: theme.glassTint)
         .padding(.horizontal)
     }
     
@@ -86,14 +93,14 @@ struct LifeGridView: View {
         VStack(spacing: 4) {
             Text(title)
                 .font(.system(size: 12))
-                .foregroundColor(.secondary)
+                .foregroundColor(.white.opacity(0.60))
             HStack(alignment: .lastTextBaseline, spacing: 2) {
                 Text("\(count)")
                     .font(.system(size: 20, weight: .bold, design: .rounded))
                     .foregroundColor(color)
                 Text(unit)
                     .font(.system(size: 11))
-                    .foregroundColor(.secondary)
+                    .foregroundColor(.white.opacity(0.55))
             }
         }
         .frame(maxWidth: .infinity)
@@ -102,12 +109,12 @@ struct LifeGridView: View {
     // MARK: - 图例
     private var legendBar: some View {
         HStack(spacing: 16) {
-            legendItem(color: Color.gray.opacity(0.4), text: "已成过往")
-            legendItem(color: Color.orange, text: "此时此刻")
-            legendItem(color: Color.primary.opacity(0.08), text: "未来时光")
+            legendItem(color: Color.white.opacity(0.32), text: "已成过往")
+            legendItem(color: theme.accentColor, text: "此时此刻")
+            legendItem(color: Color.white.opacity(0.09), text: "未来时光")
         }
         .font(.system(size: 11))
-        .foregroundColor(.secondary)
+        .foregroundColor(.white.opacity(0.70))
     }
     
     private func legendItem(color: Color, text: String) -> some View {
@@ -131,25 +138,24 @@ struct LifeGridView: View {
                 .aspectRatio(1.0, contentMode: .fit)
             
             if isCurrent {
-                // 当前月份外发光脉动指示
                 RoundedRectangle(cornerRadius: 3)
-                    .stroke(Color.orange.opacity(0.8), lineWidth: 1.5)
+                    .stroke(theme.accentColor.opacity(pulseCurrentCell ? 1.0 : 0.45), lineWidth: 1.6)
+                    .shadow(color: theme.accentColor.opacity(pulseCurrentCell ? 0.85 : 0.25), radius: pulseCurrentCell ? 5 : 2)
             }
         }
     }
     
     private func cellColor(isPassed: Bool, isCurrent: Bool) -> Color {
         if isCurrent {
-            return Color.orange
+            return theme.accentColor
         } else if isPassed {
-            return Color.secondary.opacity(0.35)
+            return Color.white.opacity(0.30)
         } else {
-            return Color.primary.opacity(0.07)
+            return Color.white.opacity(0.08)
         }
     }
 }
 
-// 辅助包装类，使 Int 遵循 Identifiable 便于弹窗绑定
 struct IdentifiableInt: Identifiable {
     let id = UUID()
     let value: Int

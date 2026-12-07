@@ -11,6 +11,8 @@ struct SharedAppConfig: Codable {
     var isTogetherEnabled: Bool
     var togetherDateTimestamp: Double?
     var partnerName: String
+    var themeStyleRaw: String?
+    var hasCompletedOnboarding: Bool?
     var lastUpdated: Double
 }
 
@@ -83,6 +85,8 @@ final class AppSettings: ObservableObject {
         static let isTogetherEnabled = "is_together_enabled"
         static let togetherDate = "user_together_date"
         static let partnerName = "user_partner_name"
+        static let themeStyle = "user_theme_style"
+        static let hasCompletedOnboarding = "has_completed_onboarding"
     }
     
     @Published var birthDate: Date {
@@ -113,6 +117,19 @@ final class AppSettings: ObservableObject {
         didSet { persistAll() }
     }
     
+    @Published var themeStyleRaw: String {
+        didSet { persistAll() }
+    }
+    
+    @Published var hasCompletedOnboarding: Bool {
+        didSet { persistAll() }
+    }
+    
+    var themeStyle: AppThemeStyle {
+        get { AppThemeStyle(rawValue: themeStyleRaw) ?? .starlight }
+        set { themeStyleRaw = newValue.rawValue }
+    }
+    
     init() {
         // 1. 优先从共享物理文件加载配置
         if let config = AppSettings.loadSharedConfigFromFile() {
@@ -131,6 +148,8 @@ final class AppSettings: ObservableObject {
                 self.togetherDate = Calendar.current.date(from: comp) ?? Date()
             }
             self.partnerName = config.partnerName
+            self.themeStyleRaw = config.themeStyleRaw ?? AppThemeStyle.starlight.rawValue
+            self.hasCompletedOnboarding = config.hasCompletedOnboarding ?? true
             return
         }
         
@@ -195,6 +214,30 @@ final class AppSettings: ObservableObject {
         
         self.partnerName = loadedPartner ?? "TA"
         
+        var loadedThemeRaw: String? = nil
+        for group in AppSettings.appGroupCandidates {
+            if loadedThemeRaw == nil, let ud = UserDefaults(suiteName: group) {
+                loadedThemeRaw = ud.string(forKey: Keys.themeStyle)
+            }
+        }
+        if loadedThemeRaw == nil {
+            loadedThemeRaw = standardDefaults.string(forKey: Keys.themeStyle)
+        }
+        self.themeStyleRaw = loadedThemeRaw ?? AppThemeStyle.starlight.rawValue
+        
+        var loadedOnboarding: Bool? = nil
+        for group in AppSettings.appGroupCandidates {
+            if loadedOnboarding == nil, let ud = UserDefaults(suiteName: group),
+               ud.object(forKey: Keys.hasCompletedOnboarding) != nil {
+                loadedOnboarding = ud.bool(forKey: Keys.hasCompletedOnboarding)
+            }
+        }
+        if loadedOnboarding == nil, standardDefaults.object(forKey: Keys.hasCompletedOnboarding) != nil {
+            loadedOnboarding = standardDefaults.bool(forKey: Keys.hasCompletedOnboarding)
+        }
+        // 若是全新安装（既无明确标记又未设置过自定义生日），默认 false 触发 10 秒极简引导
+        self.hasCompletedOnboarding = loadedOnboarding ?? (loadedBirth > 0)
+        
         persistAll()
     }
     
@@ -213,6 +256,8 @@ final class AppSettings: ObservableObject {
                 ud.set(isTogetherEnabled, forKey: Keys.isTogetherEnabled)
                 ud.set(togetherTs, forKey: Keys.togetherDate)
                 ud.set(partnerName, forKey: Keys.partnerName)
+                ud.set(themeStyleRaw, forKey: Keys.themeStyle)
+                ud.set(hasCompletedOnboarding, forKey: Keys.hasCompletedOnboarding)
                 ud.synchronize()
             }
         }
@@ -225,6 +270,8 @@ final class AppSettings: ObservableObject {
         standardDefaults.set(isTogetherEnabled, forKey: Keys.isTogetherEnabled)
         standardDefaults.set(togetherTs, forKey: Keys.togetherDate)
         standardDefaults.set(partnerName, forKey: Keys.partnerName)
+        standardDefaults.set(themeStyleRaw, forKey: Keys.themeStyle)
+        standardDefaults.set(hasCompletedOnboarding, forKey: Keys.hasCompletedOnboarding)
         standardDefaults.synchronize()
         
         // 3. 写入 AppGroup 共享磁盘文件
@@ -236,6 +283,8 @@ final class AppSettings: ObservableObject {
             isTogetherEnabled: isTogetherEnabled,
             togetherDateTimestamp: togetherTs,
             partnerName: partnerName,
+            themeStyleRaw: themeStyleRaw,
+            hasCompletedOnboarding: hasCompletedOnboarding,
             lastUpdated: Date().timeIntervalSince1970
         )
         AppSettings.saveSharedConfigToFile(config)

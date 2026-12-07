@@ -5,5 +5,7 @@ import SwiftUI
 struct LifeWidgetBundle: WidgetBundle {
     var body: some Widget {
         LifeCountdownWidget()
+        ConfigurableLifeWidget()
+        LifeLiveActivityWidget()
     }
 }

@@ -139,19 +139,23 @@ struct LifeWidgetEntryView: View {
     var entry: LifeTimelineProvider.Entry
     @Environment(\.widgetFamily) var family
 
+    private var theme: AppThemeStyle {
+        SharedSnapshotReader.loadThemeStyle()
+    }
+
     var body: some View {
         Group {
             switch family {
             case .systemSmall:
-                SmallWidgetView(snapshot: entry.snapshot)
+                SmallWidgetView(snapshot: entry.snapshot, theme: theme)
             case .systemMedium:
-                MediumWidgetView(snapshot: entry.snapshot, quote: entry.quote)
+                MediumWidgetView(snapshot: entry.snapshot, quote: entry.quote, theme: theme)
             case .systemLarge:
-                LargeWidgetView(snapshot: entry.snapshot, quote: entry.quote)
+                LargeWidgetView(snapshot: entry.snapshot, quote: entry.quote, theme: theme)
             case .accessoryCircular, .accessoryRectangular, .accessoryInline:
                 LockScreenWidgetView(snapshot: entry.snapshot, quote: entry.quote)
             default:
-                SmallWidgetView(snapshot: entry.snapshot)
+                SmallWidgetView(snapshot: entry.snapshot, theme: theme)
             }
         }
         .unredacted() // 强制解除任何系统骨架条灰色遮罩，让所有文字、数字绝对清晰可见！
@@ -161,41 +165,7 @@ struct LifeWidgetEntryView: View {
 
 extension View {
     func widgetContainerBackground() -> some View {
-        self.containerBackground(for: .widget) {
-            ZStack {
-                // 深空星曜底色渐变
-                LinearGradient(
-                    colors: [
-                        Color(red: 0.05, green: 0.06, blue: 0.10),
-                        Color(red: 0.09, green: 0.10, blue: 0.16)
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-                
-                // 右上角浪漫玫瑰星云微光晕染
-                RadialGradient(
-                    colors: [
-                        Color(red: 1.0, green: 0.32, blue: 0.55).opacity(0.14),
-                        Color.clear
-                    ],
-                    center: .topTrailing,
-                    startRadius: 10,
-                    endRadius: 220
-                )
-                
-                // 左下角琥珀流光微光晕染
-                RadialGradient(
-                    colors: [
-                        Color(red: 1.0, green: 0.65, blue: 0.18).opacity(0.10),
-                        Color.clear
-                    ],
-                    center: .bottomLeading,
-                    startRadius: 15,
-                    endRadius: 200
-                )
-            }
-        }
+        self.liquidWidgetContainerBackground(theme: SharedSnapshotReader.loadThemeStyle())
     }
 }
 

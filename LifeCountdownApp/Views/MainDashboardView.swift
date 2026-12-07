@@ -1,11 +1,16 @@
 import SwiftUI
 
-/// 首页核心仪表盘视图
+/// 首页核心仪表盘视图（Liquid Glass 液态玻璃版）
 struct MainDashboardView: View {
     @ObservedObject var settings = AppSettings.shared
+    @ObservedObject var liveActivity = LiveActivityManager.shared
     @State private var currentTime = Date()
     
     let timer = Timer.publish(every: 1.0, on: .main, in: .common).autoconnect()
+    
+    private var theme: AppThemeStyle {
+        settings.themeStyle
+    }
     
     private var snapshot: LifeProgressSnapshot {
         LifeCalculator.calculate(
@@ -20,50 +25,87 @@ struct MainDashboardView: View {
     
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 20) {
-                    // 问候区
-                    greetingHeader
-                    
-                    // 核心环形倒计时 Hero 卡片
-                    countdownHeroCard
-                    
-                    // 相伴时光纪念日专属卡片
-                    if let togetherDays = snapshot.togetherDays {
-                        togetherCard(days: togetherDays)
+            ZStack {
+                StarlightAmbientBackground(theme: theme)
+                
+                ScrollView {
+                    VStack(spacing: 18) {
+                        // 问候区 + 灵动岛快捷控制胶囊
+                        greetingHeader
+                        
+                        // 核心环形倒计时 Hero 卡片
+                        countdownHeroCard
+                        
+                        // 相伴时光纪念日专属卡片
+                        if let togetherDays = snapshot.togetherDays {
+                            togetherCard(days: togetherDays)
+                        }
+                        
+                        // 多维度时间感知卡片组（一生、今年、本月、今日）
+                        dimensionSection
+                        
+                        // 今日哲学寄语预览
+                        todayQuotePreview
                     }
-                    
-                    // 多维度时间感知卡片组（一生、今年、本月、今日）
-                    dimensionSection
-                    
-                    // 今日哲学寄语预览
-                    todayQuotePreview
+                    .padding(.horizontal)
+                    .padding(.top, 10)
+                    .padding(.bottom, 30)
                 }
-                .padding(.horizontal)
-                .padding(.top, 10)
-                .padding(.bottom, 30)
             }
-            .background(Color(UIColor.systemGroupedBackground).ignoresSafeArea())
             .navigationTitle("时间印迹")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbarColorScheme(.dark, for: .navigationBar)
+            .onAppear {
+                liveActivity.refreshRunningState()
+            }
             .onReceive(timer) { newTime in
                 currentTime = newTime
             }
         }
+        .preferredColorScheme(.dark)
     }
     
-    // MARK: - 问候区
+    // MARK: - 问候区与灵动岛胶囊
     private var greetingHeader: some View {
-        HStack {
+        HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("你好，\(settings.userName)")
                     .font(.system(size: 22, weight: .bold, design: .rounded))
+                    .foregroundColor(.white)
                 Text(settings.customMotto)
                     .font(.system(size: 13))
-                    .foregroundColor(.secondary)
+                    .foregroundColor(.white.opacity(0.68))
                     .lineLimit(2)
             }
+            
             Spacer()
+            
+            LiquidGlassGroup(spacing: 8) {
+                Button {
+                    let quote = PhilosophyQuoteRepository.todayQuote(for: currentTime)
+                    if liveActivity.isRunning {
+                        liveActivity.endAll()
+                    } else {
+                        liveActivity.startOrUpdate(snapshot: snapshot, quote: quote, userName: settings.userName)
+                    }
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: liveActivity.isRunning ? "waveform.path.ecg" : "sparkles")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundColor(liveActivity.isRunning ? .green : theme.accentColor)
+                        Text(liveActivity.isRunning ? "灵动岛运行中" : "开启灵动岛")
+                            .font(.system(size: 11.5, weight: .semibold, design: .rounded))
+                            .foregroundColor(.white)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .liquidGlassCapsule(
+                        tint: liveActivity.isRunning ? .green.opacity(0.22) : theme.glassTint,
+                        interactive: true
+                    )
+                }
+                .buttonStyle(.plain)
+            }
         }
         .padding(.top, 4)
     }
@@ -74,8 +116,8 @@ struct MainDashboardView: View {
             CircularProgressView(
                 progress: snapshot.lifeProgressRatio,
                 lineWidth: 16,
-                primaryColor: .orange,
-                secondaryColor: .purple,
+                primaryColor: theme.secondaryGlow,
+                secondaryColor: theme.primaryGlow,
                 title: "人生已度过",
                 subtitle: "目标设为 \(snapshot.targetAge) 岁"
             )
@@ -86,56 +128,54 @@ struct MainDashboardView: View {
                 VStack(spacing: 3) {
                     Text("已走过时光")
                         .font(.system(size: 11))
-                        .foregroundColor(.secondary)
+                        .foregroundColor(.white.opacity(0.62))
                     Text("\(snapshot.passedLifeDays)")
                         .font(.system(size: 20, weight: .bold, design: .rounded))
-                        .foregroundColor(.primary)
+                        .foregroundColor(.white)
+                        .contentTransition(.numericText())
                     Text("天")
                         .font(.system(size: 10))
-                        .foregroundColor(.secondary)
+                        .foregroundColor(.white.opacity(0.55))
                 }
                 .frame(maxWidth: .infinity)
                 
-                Divider().frame(height: 34)
+                Divider().background(Color.white.opacity(0.15)).frame(height: 34)
                 
                 VStack(spacing: 3) {
                     Text("预计尚剩余")
                         .font(.system(size: 11))
-                        .foregroundColor(.secondary)
+                        .foregroundColor(.white.opacity(0.62))
                     Text("\(snapshot.remainingLifeDays)")
                         .font(.system(size: 20, weight: .bold, design: .rounded))
-                        .foregroundColor(.orange)
+                        .foregroundColor(theme.accentColor)
+                        .contentTransition(.numericText())
                     Text("天")
                         .font(.system(size: 10))
-                        .foregroundColor(.secondary)
+                        .foregroundColor(.white.opacity(0.55))
                 }
                 .frame(maxWidth: .infinity)
                 
-                Divider().frame(height: 34)
+                Divider().background(Color.white.opacity(0.15)).frame(height: 34)
                 
                 VStack(spacing: 3) {
                     Text("总规划时间")
                         .font(.system(size: 11))
-                        .foregroundColor(.secondary)
+                        .foregroundColor(.white.opacity(0.62))
                     Text("\(snapshot.totalLifeDays)")
                         .font(.system(size: 20, weight: .bold, design: .rounded))
-                        .foregroundColor(.secondary)
+                        .foregroundColor(.white.opacity(0.75))
                     Text("天")
                         .font(.system(size: 10))
-                        .foregroundColor(.secondary)
+                        .foregroundColor(.white.opacity(0.55))
                 }
                 .frame(maxWidth: .infinity)
             }
             .padding(.horizontal)
             .padding(.bottom, 4)
         }
-        .padding(.vertical, 16)
+        .padding(.vertical, 18)
         .frame(maxWidth: .infinity)
-        .background(
-            RoundedRectangle(cornerRadius: 20)
-                .fill(Color(UIColor.secondarySystemGroupedBackground))
-                .shadow(color: Color.black.opacity(0.03), radius: 8, x: 0, y: 2)
-        )
+        .liquidGlassCard(cornerRadius: 24, tint: theme.glassTint)
     }
     
     // MARK: - 相伴时光与陪伴倒计时卡片
@@ -144,69 +184,66 @@ struct MainDashboardView: View {
             HStack(spacing: 14) {
                 ZStack {
                     Circle()
-                        .fill(LinearGradient(colors: [Color.pink.opacity(0.2), Color.red.opacity(0.12)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .fill(LinearGradient(colors: [Color.pink.opacity(0.32), theme.primaryGlow.opacity(0.18)], startPoint: .topLeading, endPoint: .bottomTrailing))
                         .frame(width: 48, height: 48)
                     Image(systemName: "heart.fill")
                         .font(.system(size: 22))
-                        .foregroundColor(.pink)
+                        .foregroundColor(Color(red: 1.0, green: 0.42, blue: 0.62))
                 }
                 
                 VStack(alignment: .leading, spacing: 3) {
                     HStack {
                         Text("和 \(snapshot.partnerName) 已经在一起")
                             .font(.system(size: 13, weight: .medium))
-                            .foregroundColor(.secondary)
+                            .foregroundColor(.white.opacity(0.72))
                         Spacer()
                         if let dateStr = snapshot.togetherDateFormatted {
                             Text("始于 \(dateStr)")
                                 .font(.system(size: 11, design: .monospaced))
-                                .foregroundColor(.secondary)
+                                .foregroundColor(.white.opacity(0.55))
                         }
                     }
                     
                     HStack(alignment: .lastTextBaseline, spacing: 3) {
                         Text("\(days)")
                             .font(.system(size: 28, weight: .heavy, design: .rounded))
-                            .foregroundColor(.pink)
+                            .foregroundColor(Color(red: 1.0, green: 0.48, blue: 0.66))
+                            .contentTransition(.numericText())
                         Text("天")
                             .font(.system(size: 13, weight: .bold))
-                            .foregroundColor(.pink.opacity(0.8))
+                            .foregroundColor(Color(red: 1.0, green: 0.48, blue: 0.66).opacity(0.85))
                     }
                 }
             }
             
-            Divider()
+            Divider().background(Color.white.opacity(0.14))
             
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("距 \(snapshot.nextAnniversaryYear ?? 1) 周年纪念倒计时")
                         .font(.system(size: 11))
-                        .foregroundColor(.secondary)
+                        .foregroundColor(.white.opacity(0.60))
                     Text("剩 \(snapshot.daysUntilNextAnniversary ?? 0) 天")
                         .font(.system(size: 15, weight: .bold, design: .rounded))
-                        .foregroundColor(.pink)
+                        .foregroundColor(Color(red: 1.0, green: 0.48, blue: 0.66))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 
-                Divider().frame(height: 28)
+                Divider().background(Color.white.opacity(0.14)).frame(height: 28)
                 
                 VStack(alignment: .leading, spacing: 2) {
                     Text("余生陪伴倒计时")
                         .font(.system(size: 11))
-                        .foregroundColor(.secondary)
+                        .foregroundColor(.white.opacity(0.60))
                     Text("\(snapshot.togetherRemainingDays ?? snapshot.remainingLifeDays) 天")
                         .font(.system(size: 15, weight: .bold, design: .rounded))
-                        .foregroundColor(.orange)
+                        .foregroundColor(theme.accentColor)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: 18)
-                .fill(Color(UIColor.secondarySystemGroupedBackground))
-                .shadow(color: Color.black.opacity(0.02), radius: 6, x: 0, y: 2)
-        )
+        .liquidGlassCard(cornerRadius: 20, tint: Color.pink.opacity(0.12))
     }
     
     // MARK: - 多维度时间感知
@@ -214,6 +251,7 @@ struct MainDashboardView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("多维度时间流逝")
                 .font(.system(size: 16, weight: .semibold, design: .rounded))
+                .foregroundColor(.white.opacity(0.92))
                 .padding(.leading, 4)
             
             VStack(spacing: 10) {
@@ -224,7 +262,7 @@ struct MainDashboardView: View {
                     total: snapshot.yearTotalDays,
                     unit: "天",
                     ratio: snapshot.yearProgressRatio,
-                    accentColor: .blue
+                    accentColor: Color(red: 0.35, green: 0.78, blue: 1.0)
                 )
                 
                 TimeDimensionCard(
@@ -234,7 +272,7 @@ struct MainDashboardView: View {
                     total: snapshot.monthTotalDays,
                     unit: "天",
                     ratio: snapshot.monthProgressRatio,
-                    accentColor: .teal
+                    accentColor: Color(red: 0.28, green: 0.90, blue: 0.75)
                 )
                 
                 TimeDimensionCard(
@@ -244,7 +282,7 @@ struct MainDashboardView: View {
                     total: 24,
                     unit: "小时",
                     ratio: snapshot.dayProgressRatio,
-                    accentColor: .indigo
+                    accentColor: theme.accentColor
                 )
             }
         }
@@ -257,29 +295,26 @@ struct MainDashboardView: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Image(systemName: "quote.opening")
-                    .foregroundColor(.orange)
+                    .foregroundColor(theme.accentColor)
                 Text("今日生命随想")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(.orange)
+                    .foregroundColor(theme.accentColor)
                 Spacer()
             }
             
             Text(quote.content)
                 .font(.system(size: 13, weight: .regular))
-                .foregroundColor(.primary)
+                .foregroundColor(.white.opacity(0.90))
                 .lineSpacing(4)
             
             HStack {
                 Spacer()
                 Text("— \(quote.author) \(quote.source)")
                     .font(.system(size: 11))
-                    .foregroundColor(.secondary)
+                    .foregroundColor(.white.opacity(0.55))
             }
         }
-        .padding(14)
-        .background(
-            RoundedRectangle(cornerRadius: 16)
-                .fill(Color(UIColor.secondarySystemGroupedBackground))
-        )
+        .padding(16)
+        .liquidGlassCard(cornerRadius: 18, tint: theme.glassTint)
     }
 }

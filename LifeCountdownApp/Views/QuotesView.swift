@@ -1,43 +1,51 @@
 import SwiftUI
 
-/// 哲学箴言与生命随想浏览页
+/// 哲学箴言与生命随想浏览页（Liquid Glass 液态玻璃版）
 struct QuotesView: View {
+    @ObservedObject var settings = AppSettings.shared
     let quotes = PhilosophyQuoteRepository.quotes
+    
+    private var theme: AppThemeStyle {
+        settings.themeStyle
+    }
     
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    ForEach(quotes) { item in
-                        VStack(alignment: .leading, spacing: 12) {
-                            HStack {
-                                Image(systemName: "quote.bubble.fill")
-                                    .foregroundColor(.orange.opacity(0.8))
-                                Text(item.author)
-                                    .font(.system(size: 15, weight: .bold))
-                                Spacer()
-                                Text(item.source)
-                                    .font(.system(size: 12))
-                                    .foregroundColor(.secondary)
+            ZStack {
+                StarlightAmbientBackground(theme: theme)
+                
+                ScrollView {
+                    VStack(spacing: 14) {
+                        ForEach(quotes) { item in
+                            VStack(alignment: .leading, spacing: 12) {
+                                HStack {
+                                    Image(systemName: "quote.bubble.fill")
+                                        .foregroundColor(theme.accentColor.opacity(0.9))
+                                    Text(item.author)
+                                        .font(.system(size: 15, weight: .bold))
+                                        .foregroundColor(.white)
+                                    Spacer()
+                                    Text(item.source)
+                                        .font(.system(size: 12))
+                                        .foregroundColor(.white.opacity(0.55))
+                                }
+                                
+                                Text(item.content)
+                                    .font(.system(size: 14))
+                                    .foregroundColor(.white.opacity(0.88))
+                                    .lineSpacing(5)
                             }
-                            
-                            Text(item.content)
-                                .font(.system(size: 14))
-                                .foregroundColor(.primary)
-                                .lineSpacing(5)
+                            .padding(18)
+                            .liquidGlassCard(cornerRadius: 18, tint: theme.glassTint)
                         }
-                        .padding(18)
-                        .background(
-                            RoundedRectangle(cornerRadius: 18)
-                                .fill(Color(UIColor.secondarySystemGroupedBackground))
-                                .shadow(color: Color.black.opacity(0.02), radius: 6, x: 0, y: 2)
-                        )
                     }
+                    .padding()
                 }
-                .padding()
             }
-            .background(Color(UIColor.systemGroupedBackground).ignoresSafeArea())
             .navigationTitle("生命箴言")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarColorScheme(.dark, for: .navigationBar)
         }
+        .preferredColorScheme(.dark)
     }
 }
