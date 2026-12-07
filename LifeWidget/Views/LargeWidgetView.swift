@@ -1,8 +1,8 @@
 import SwiftUI
 import WidgetKit
 
-/// 桌面大号小组件 (SystemLarge 4x4) · iOS 26/27 Liquid Glass 极简通透版
-/// 架构：超大数字锚点 + 发光进度环 + 2个液态玻璃胶囊 + 20点微光生命矩阵 + 留白箴言
+/// 桌面大号小组件 (SystemLarge 4x4) · 饱满光学玻璃高定版
+/// 架构：顶部主视觉锚点（超大数字 + 发光进度环）+ 中部饱满双核光学玻璃卡 + 底部 24 点生命星光轨迹与年龄标尺
 struct LargeWidgetView: View {
     let snapshot: LifeProgressSnapshot
     let quote: PhilosophyQuote
@@ -10,13 +10,13 @@ struct LargeWidgetView: View {
     var showQuote: Bool = true
     
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // MARK: - 1. 顶部主视觉区：超大数字锚点 + 发光环（无多余边框）
+        VStack(alignment: .leading, spacing: 12) {
+            // MARK: - 1. 顶部主视觉区：超大数字锚点 + 发光进度环
             HStack(alignment: .center, spacing: 14) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("人生倒计时 · 目标 \(snapshot.targetAge) 岁")
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.58))
+                        .foregroundColor(.white.opacity(0.60))
                     
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text("\(snapshot.remainingLifeDays)")
@@ -38,7 +38,7 @@ struct LargeWidgetView: View {
                     
                     Text("已走过 \(snapshot.passedLifeDays) 天 · 今日剩 \(snapshot.dayRemainingHours)h \(snapshot.dayRemainingMinutes)m")
                         .font(.system(size: 10.5, weight: .medium))
-                        .foregroundColor(.white.opacity(0.55))
+                        .foregroundColor(.white.opacity(0.58))
                         .lineLimit(1)
                 }
                 
@@ -59,7 +59,7 @@ struct LargeWidgetView: View {
                             style: StrokeStyle(lineWidth: 7.5, lineCap: .round)
                         )
                         .rotationEffect(.degrees(-90))
-                        .shadow(color: theme.primaryGlow.opacity(0.40), radius: 8)
+                        .shadow(color: theme.primaryGlow.opacity(0.42), radius: 8)
                     
                     VStack(spacing: 1) {
                         Text(String(format: "%.1f%%", snapshot.lifeProgressRatio * 100))
@@ -67,110 +67,175 @@ struct LargeWidgetView: View {
                             .foregroundColor(.white)
                         Text("已度过")
                             .font(.system(size: 9, weight: .medium))
-                            .foregroundColor(.white.opacity(0.55))
+                            .foregroundColor(.white.opacity(0.58))
                     }
                 }
                 .frame(width: 84, height: 84)
             }
             
-            Spacer(minLength: 14)
-            
-            // MARK: - 2. 中部核心液态玻璃胶囊（最多 2 枚，通透不拥挤）
-            LiquidGlassGroup(spacing: 10) {
-                HStack(spacing: 10) {
-                    // 左侧：相伴时光胶囊（未开启则显示年度进程）
-                    if let togetherDays = snapshot.togetherDays {
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack(spacing: 5) {
-                                Image(systemName: "heart.fill")
-                                    .font(.system(size: 10.5))
-                                    .foregroundColor(theme.primaryGlow)
-                                Text("与\(snapshot.partnerName)相伴")
-                                    .font(.system(size: 11, weight: .semibold))
-                                    .foregroundColor(.white.opacity(0.85))
-                                    .lineLimit(1)
-                            }
-                            
-                            HStack(alignment: .firstTextBaseline, spacing: 3) {
-                                Text("\(togetherDays)")
-                                    .font(.system(size: 24, weight: .heavy, design: .rounded))
-                                    .foregroundColor(.white)
-                                Text("天")
-                                    .font(.system(size: 11, weight: .bold))
-                                    .foregroundColor(theme.primaryGlow)
-                            }
-                            
-                            Text("\(snapshot.nextAnniversaryYear ?? 1)周年剩 \(snapshot.daysUntilNextAnniversary ?? 0) 天")
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundColor(.white.opacity(0.58))
+            // MARK: - 2. 中部饱满双核光学玻璃卡（WidgetKit 稳定渲染，彻底撑满中间区域）
+            HStack(spacing: 10) {
+                // 左卡：相伴时光或年度核心卡
+                if let togetherDays = snapshot.togetherDays {
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack(spacing: 5) {
+                            Image(systemName: "heart.fill")
+                                .font(.system(size: 10.5))
+                                .foregroundColor(theme.primaryGlow)
+                            Text("与\(snapshot.partnerName)相伴")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundColor(.white.opacity(0.88))
                                 .lineLimit(1)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(13)
-                        .liquidGlassCard(cornerRadius: 18, tint: theme.primaryGlow.opacity(0.16))
-                    } else {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Label("\(snapshot.currentYear) 年度", systemImage: "calendar")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundColor(theme.accentColor)
-                            
-                            HStack(alignment: .firstTextBaseline, spacing: 3) {
-                                Text("\(snapshot.yearRemainingDays)")
-                                    .font(.system(size: 24, weight: .heavy, design: .rounded))
-                                    .foregroundColor(.white)
-                                Text("天剩余")
-                                    .font(.system(size: 10.5, weight: .medium))
-                                    .foregroundColor(.white.opacity(0.60))
-                            }
-                            
-                            Text("已流逝 \(String(format: "%.0f%%", snapshot.yearProgressRatio * 100))")
-                                .font(.system(size: 10))
-                                .foregroundColor(.white.opacity(0.55))
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(13)
-                        .liquidGlassCard(cornerRadius: 18, tint: theme.glassTint)
-                    }
-                    
-                    // 右侧：时间流逝胶囊（年度 + 月度精简双条）
-                    VStack(alignment: .leading, spacing: 9) {
-                        compactProgressRow(
-                            title: "\(snapshot.currentYear)年",
-                            remain: "剩\(snapshot.yearRemainingDays)天",
-                            ratio: snapshot.yearProgressRatio,
-                            color: theme.secondaryGlow
-                        )
                         
-                        compactProgressRow(
-                            title: "\(snapshot.currentMonth)月",
-                            remain: "剩\(snapshot.monthRemainingDays)天",
-                            ratio: snapshot.monthProgressRatio,
-                            color: theme.primaryGlow
-                        )
+                        Spacer(minLength: 6)
+                        
+                        HStack(alignment: .firstTextBaseline, spacing: 3) {
+                            Text("\(togetherDays)")
+                                .font(.system(size: 26, weight: .heavy, design: .rounded))
+                                .foregroundColor(.white)
+                                .minimumScaleFactor(0.7)
+                                .lineLimit(1)
+                            Text("天")
+                                .font(.system(size: 11.5, weight: .bold))
+                                .foregroundColor(theme.primaryGlow)
+                        }
+                        
+                        Spacer(minLength: 6)
+                        
+                        VStack(alignment: .leading, spacing: 4) {
+                            compactProgressBar(
+                                ratio: snapshot.anniversaryProgressRatio ?? 0.5,
+                                color: theme.primaryGlow
+                            )
+                            Text("\(snapshot.nextAnniversaryYear ?? 1)周年剩 \(snapshot.daysUntilNextAnniversary ?? 0) 天")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundColor(theme.primaryGlow.opacity(0.95))
+                                .lineLimit(1)
+                        }
+                        
+                        Spacer(minLength: 4)
+                        
+                        Text("余生同行 \(snapshot.togetherRemainingDays ?? snapshot.remainingLifeDays) 天")
+                            .font(.system(size: 9.5, weight: .medium))
+                            .foregroundColor(.white.opacity(0.55))
+                            .lineLimit(1)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .padding(13)
-                    .liquidGlassCard(cornerRadius: 18, tint: theme.glassTint)
+                    .widgetGlassCard(cornerRadius: 18, tint: theme.primaryGlow)
+                } else {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Label("\(snapshot.currentYear) 年度剩余", systemImage: "calendar")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundColor(theme.accentColor)
+                            .lineLimit(1)
+                        
+                        Spacer(minLength: 6)
+                        
+                        HStack(alignment: .firstTextBaseline, spacing: 3) {
+                            Text("\(snapshot.yearRemainingDays)")
+                                .font(.system(size: 26, weight: .heavy, design: .rounded))
+                                .foregroundColor(.white)
+                                .minimumScaleFactor(0.7)
+                                .lineLimit(1)
+                            Text("天")
+                                .font(.system(size: 11.5, weight: .bold))
+                                .foregroundColor(theme.accentColor)
+                        }
+                        
+                        Spacer(minLength: 6)
+                        
+                        VStack(alignment: .leading, spacing: 4) {
+                            compactProgressBar(
+                                ratio: snapshot.yearProgressRatio,
+                                color: theme.accentColor
+                            )
+                            Text("今年已流逝 \(String(format: "%.0f%%", snapshot.yearProgressRatio * 100))")
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundColor(.white.opacity(0.65))
+                                .lineLimit(1)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .padding(13)
+                    .widgetGlassCard(cornerRadius: 18, tint: theme.primaryGlow)
                 }
+                
+                // 右卡：年 / 月 / 日三联微光细进度条
+                VStack(alignment: .leading, spacing: 0) {
+                    compactProgressRow(
+                        title: "\(snapshot.currentYear)年",
+                        remain: "剩\(snapshot.yearRemainingDays)天",
+                        ratio: snapshot.yearProgressRatio,
+                        color: theme.secondaryGlow
+                    )
+                    
+                    Spacer(minLength: 6)
+                    
+                    compactProgressRow(
+                        title: "\(snapshot.currentMonth)月",
+                        remain: "剩\(snapshot.monthRemainingDays)天",
+                        ratio: snapshot.monthProgressRatio,
+                        color: theme.primaryGlow
+                    )
+                    
+                    Spacer(minLength: 6)
+                    
+                    compactProgressRow(
+                        title: "今日",
+                        remain: "剩\(snapshot.dayRemainingHours)h\(snapshot.dayRemainingMinutes)m",
+                        ratio: snapshot.dayProgressRatio,
+                        color: theme.accentColor
+                    )
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .padding(13)
+                .widgetGlassCard(cornerRadius: 18, tint: theme.secondaryGlow)
             }
+            .frame(maxHeight: .infinity)
             
-            Spacer(minLength: 14)
-            
-            // MARK: - 3. 极简 20 点微光生命轨迹 + 底部留白箴言
-            VStack(alignment: .leading, spacing: 10) {
+            // MARK: - 3. 底部：年龄标尺 + 24点微光生命轨迹 + 留白箴言
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("0岁")
+                        .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                        .foregroundColor(.white.opacity(0.45))
+                    Spacer()
+                    Text("已走过 \(String(format: "%.1f%%", snapshot.lifeProgressRatio * 100))")
+                        .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                        .foregroundColor(theme.accentColor)
+                    Spacer()
+                    Text("\(snapshot.targetAge)岁")
+                        .font(.system(size: 9.5, weight: .medium, design: .monospaced))
+                        .foregroundColor(.white.opacity(0.45))
+                }
+                
                 lifeDotTrajectory
                 
                 if showQuote && !quote.shortContent.isEmpty {
                     Text("“\(quote.shortContent)”")
                         .font(.system(size: 10.5, weight: .regular))
-                        .foregroundColor(.white.opacity(0.58))
+                        .foregroundColor(.white.opacity(0.60))
                         .lineLimit(1)
                 }
             }
         }
-        .padding(18)
+        .padding(16)
         .unredacted()
         .widgetURL(URL(string: "lifecountdown://home"))
+    }
+    
+    private func compactProgressBar(ratio: Double, color: Color) -> some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.white.opacity(0.12))
+                Capsule()
+                    .fill(color)
+                    .frame(width: max(4, min(geo.size.width, geo.size.width * CGFloat(ratio))))
+            }
+        }
+        .frame(height: 4)
     }
     
     private func compactProgressRow(title: String, remain: String, ratio: Double, color: Color) -> some View {
@@ -178,27 +243,20 @@ struct LargeWidgetView: View {
             HStack {
                 Text(title)
                     .font(.system(size: 10.5, weight: .semibold))
-                    .foregroundColor(.white.opacity(0.85))
+                    .foregroundColor(.white.opacity(0.88))
                 Spacer()
                 Text(remain)
-                    .font(.system(size: 10, weight: .medium, design: .rounded))
-                    .foregroundColor(.white.opacity(0.58))
+                    .font(.system(size: 9.5, weight: .medium, design: .rounded))
+                    .foregroundColor(.white.opacity(0.62))
+                    .lineLimit(1)
             }
             
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.12))
-                    Capsule()
-                        .fill(color)
-                        .frame(width: max(4, min(geo.size.width, geo.size.width * CGFloat(ratio))))
-                }
-            }
-            .frame(height: 4)
+            compactProgressBar(ratio: ratio, color: color)
         }
     }
     
     private var lifeDotTrajectory: some View {
-        let totalDots = 20
+        let totalDots = 24
         let passedDots = Int(round(snapshot.lifeProgressRatio * Double(totalDots)))
         
         return HStack(spacing: 0) {
@@ -210,13 +268,13 @@ struct LargeWidgetView: View {
                     .fill(
                         isCurrent
                         ? theme.accentColor
-                        : (isPassed ? theme.primaryGlow.opacity(0.65) : Color.white.opacity(0.14))
+                        : (isPassed ? theme.primaryGlow.opacity(0.70) : Color.white.opacity(0.15))
                     )
-                    .frame(width: isCurrent ? 7 : 5, height: isCurrent ? 7 : 5)
+                    .frame(width: isCurrent ? 7.5 : 4.5, height: isCurrent ? 7.5 : 4.5)
                     .shadow(color: isCurrent ? theme.accentColor.opacity(0.85) : .clear, radius: 4)
                 
                 if idx < totalDots - 1 {
-                    Spacer(minLength: 2)
+                    Spacer(minLength: 1.5)
                 }
             }
         }

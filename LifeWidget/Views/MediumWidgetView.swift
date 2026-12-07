@@ -83,7 +83,7 @@ struct MediumWidgetView: View {
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
-                    .liquidGlassCapsule(tint: theme.primaryGlow.opacity(0.20))
+                    .widgetGlassCapsule(tint: theme.primaryGlow.opacity(0.20))
                 } else {
                     HStack(spacing: 8) {
                         Circle()
@@ -99,7 +99,7 @@ struct MediumWidgetView: View {
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
-                    .liquidGlassCapsule(tint: theme.glassTint)
+                    .widgetGlassCapsule(tint: theme.glassTint)
                 }
                 
                 if showQuote && !quote.shortContent.isEmpty {

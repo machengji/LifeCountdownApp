@@ -21,7 +21,7 @@ struct SmallWidgetView: View {
                     .foregroundColor(.white.opacity(0.90))
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)
-                    .liquidGlassCapsule(tint: theme.glassTint)
+                    .widgetGlassCapsule(tint: theme.glassTint)
             }
             
             Spacer(minLength: 10)
@@ -67,7 +67,7 @@ struct SmallWidgetView: View {
                 }
                 .padding(.horizontal, 9)
                 .padding(.vertical, 5.5)
-                .liquidGlassCapsule(tint: theme.primaryGlow.opacity(0.22))
+                .widgetGlassCapsule(tint: theme.primaryGlow.opacity(0.22))
             } else {
                 HStack(spacing: 6) {
                     Circle()
@@ -81,7 +81,7 @@ struct SmallWidgetView: View {
                 }
                 .padding(.horizontal, 9)
                 .padding(.vertical, 5.5)
-                .liquidGlassCapsule(tint: theme.glassTint)
+                .widgetGlassCapsule(tint: theme.glassTint)
             }
         }
         .padding(14)

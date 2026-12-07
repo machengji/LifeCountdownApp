@@ -143,7 +143,7 @@ struct ConfigurableLifeWidgetEntryView: View {
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
-            .liquidGlassCapsule(tint: entry.theme.primaryGlow)
+            .widgetGlassCapsule(tint: entry.theme.primaryGlow)
         }
         .padding(12)
     }

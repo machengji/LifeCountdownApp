@@ -339,20 +339,26 @@
                     </div>
                 </div>
 
-                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; z-index:1;">
-                    <div class="glass-subcard" style="padding:13px;">
-                        <div id="lPartner" style="font-size:11px; font-weight:600; color:rgba(255,255,255,0.85);">♥ 与TA相伴</div>
-                        <div style="display:flex; align-items:baseline; gap:3px; margin:5px 0;">
-                            <span id="lTogether" style="font-size:24px; font-weight:800;">519</span>
-                            <span style="font-size:11px; font-weight:700; color:var(--accent, #ff5994);">天</span>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; z-index:1; flex:1; margin:10px 0;">
+                    <div class="glass-subcard" style="padding:13px; display:flex; flex-direction:column; justify-content:space-between;">
+                        <div id="lPartner" style="font-size:11px; font-weight:600; color:rgba(255,255,255,0.88);">♥ 与TA相伴</div>
+                        <div style="display:flex; align-items:baseline; gap:3px; margin:4px 0;">
+                            <span id="lTogether" style="font-size:26px; font-weight:800;">519</span>
+                            <span style="font-size:11.5px; font-weight:700; color:var(--accent, #ff5994);">天</span>
                         </div>
-                        <div id="lAnni" style="font-size:10px; color:rgba(255,255,255,0.58);">2周年剩 210 天</div>
+                        <div>
+                            <div style="height:4px; background:rgba(255,255,255,0.12); border-radius:99px; overflow:hidden; margin-bottom:4px;">
+                                <div id="lAnniBar" style="height:100%; width:42%; background:var(--accent, #ff5994); border-radius:99px;"></div>
+                            </div>
+                            <div id="lAnni" style="font-size:10px; font-weight:600; color:var(--accent, #ff5994);">2周年剩 210 天</div>
+                        </div>
+                        <div id="lTogetherRem" style="font-size:9.5px; color:rgba(255,255,255,0.55);">余生同行 18,561 天</div>
                     </div>
 
                     <div class="glass-subcard" style="padding:13px; display:flex; flex-direction:column; justify-content:space-between;">
                         <div>
                             <div style="display:flex; justify-content:space-between; font-size:10px; margin-bottom:4px;">
-                                <span id="lYearLabel">2026年</span><span id="lYearRem" style="color:rgba(255,255,255,0.6);">剩24天</span>
+                                <span id="lYearLabel">2026年</span><span id="lYearRem" style="color:rgba(255,255,255,0.62);">剩24天</span>
                             </div>
                             <div style="height:4px; background:rgba(255,255,255,0.12); border-radius:99px; overflow:hidden;">
                                 <div id="lYearBar" style="height:100%; width:93%; background:var(--accent-2, #ffad38); border-radius:99px;"></div>
@@ -360,19 +366,32 @@
                         </div>
                         <div>
                             <div style="display:flex; justify-content:space-between; font-size:10px; margin-bottom:4px;">
-                                <span id="lMonthLabel">12月</span><span id="lMonthRem" style="color:rgba(255,255,255,0.6);">剩24天</span>
+                                <span id="lMonthLabel">12月</span><span id="lMonthRem" style="color:rgba(255,255,255,0.62);">剩24天</span>
                             </div>
                             <div style="height:4px; background:rgba(255,255,255,0.12); border-radius:99px; overflow:hidden;">
                                 <div id="lMonthBar" style="height:100%; width:22%; background:var(--accent, #ff5994); border-radius:99px;"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div style="display:flex; justify-content:space-between; font-size:10px; margin-bottom:4px;">
+                                <span>今日</span><span id="lDayRem" style="color:rgba(255,255,255,0.62);">剩9h52m</span>
+                            </div>
+                            <div style="height:4px; background:rgba(255,255,255,0.12); border-radius:99px; overflow:hidden;">
+                                <div id="lDayBar" style="height:100%; width:58%; background:var(--accent-2, #ffad38); border-radius:99px;"></div>
                             </div>
                         </div>
                     </div>
                 </div>
 
                 <div style="z-index:1;">
+                    <div style="display:flex; justify-content:space-between; font-size:9.5px; color:rgba(255,255,255,0.45); margin-bottom:6px;">
+                        <span>0岁</span>
+                        <span id="lScalePercent" style="color:var(--accent-2, #ffad38); font-weight:700;">已走过 32.2%</span>
+                        <span id="lScaleTarget">80岁</span>
+                    </div>
                     <div class="dots-row" id="lDots"></div>
-                    <div style="font-size:10.5px; color:rgba(255,255,255,0.58); margin-top:10px;">
-                        “向死而生，专注当下每一个闪光的瞬间。”
+                    <div style="font-size:10.5px; color:rgba(255,255,255,0.58); margin-top:8px;">
+                        “凝视过远方终点的人，更懂得珍惜当下。”
                     </div>
                 </div>
             </div>
@@ -441,6 +460,8 @@
             document.getElementById('lPartner').innerText = `♥ 与${partner}相伴`;
             document.getElementById('lTogether').innerText = togetherDays;
             document.getElementById('lAnni').innerText = `${nextAnniYear}周年剩 ${untilAnni} 天`;
+            document.getElementById('lAnniBar').style.width = `${Math.max(4, Math.min(100, ((365 - untilAnni) / 365) * 100)).toFixed(0)}%`;
+            document.getElementById('lTogetherRem').innerText = `余生同行 ${remDays.toLocaleString()} 天`;
 
             const startY = new Date(now.getFullYear(), 0, 1);
             const endY = new Date(now.getFullYear() + 1, 0, 1);
@@ -456,12 +477,21 @@
             document.getElementById('lMonthRem').innerText = `剩${mRem}天`;
             document.getElementById('lMonthBar').style.width = `${((now.getDate() / daysInM) * 100).toFixed(0)}%`;
 
+            const dayPassedRatio = (now.getHours() * 60 + now.getMinutes()) / 1440;
+            const remH = 23 - now.getHours();
+            const remM = 60 - now.getMinutes();
+            document.getElementById('lDayRem').innerText = `剩${remH}h${remM}m`;
+            document.getElementById('lDayBar').style.width = `${(dayPassedRatio * 100).toFixed(0)}%`;
+
+            document.getElementById('lScalePercent').innerText = `已走过 ${(ratio * 100).toFixed(1)}%`;
+            document.getElementById('lScaleTarget').innerText = `${age}岁`;
+
             const dotsEl = document.getElementById('lDots');
             dotsEl.innerHTML = '';
-            const passedDots = Math.round(ratio * 20);
-            for (let i = 0; i < 20; i++) {
+            const passedDots = Math.round(ratio * 24);
+            for (let i = 0; i < 24; i++) {
                 const d = document.createElement('div');
-                d.className = 'dot' + (i === Math.min(passedDots, 19) ? ' current' : (i < passedDots ? ' passed' : ''));
+                d.className = 'dot' + (i === Math.min(passedDots, 23) ? ' current' : (i < passedDots ? ' passed' : ''));
                 dotsEl.appendChild(d);
             }
         }

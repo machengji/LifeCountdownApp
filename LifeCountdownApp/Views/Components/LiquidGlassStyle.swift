@@ -253,4 +253,81 @@ extension View {
     ) -> some View {
         self.modifier(LiquidGlassCapsuleModifier(tint: tint, interactive: interactive))
     }
+    
+    /// WidgetKit 专用安全光学玻璃卡片修饰符（不调用 .glassEffect()，100% 稳定渲染）
+    func widgetGlassCard(
+        cornerRadius: CGFloat = 18,
+        tint: Color? = nil
+    ) -> some View {
+        self.modifier(WidgetGlassCardModifier(cornerRadius: cornerRadius, tint: tint))
+    }
+    
+    /// WidgetKit 专用安全光学玻璃胶囊修饰符（不调用 .glassEffect()，100% 稳定渲染）
+    func widgetGlassCapsule(
+        tint: Color? = nil
+    ) -> some View {
+        self.modifier(WidgetGlassCapsuleModifier(tint: tint))
+    }
+}
+
+/// WidgetKit 专用安全光学玻璃卡片修饰符（避免 SpringBoard 静态渲染管线丢弃图层）
+struct WidgetGlassCardModifier: ViewModifier {
+    let cornerRadius: CGFloat
+    let tint: Color?
+    
+    func body(content: Content) -> some View {
+        content
+            .background(
+                ZStack {
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .fill(Color.white.opacity(0.08))
+                    
+                    if let tint = tint {
+                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                            .fill(
+                                LinearGradient(
+                                    colors: [tint.opacity(0.20), Color.white.opacity(0.02)],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                    }
+                    
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [
+                                    Color.white.opacity(0.26),
+                                    Color.white.opacity(0.06),
+                                    Color.white.opacity(0.14)
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 0.75
+                        )
+                }
+            )
+    }
+}
+
+/// WidgetKit 专用安全光学玻璃胶囊修饰符
+struct WidgetGlassCapsuleModifier: ViewModifier {
+    let tint: Color?
+    
+    func body(content: Content) -> some View {
+        content
+            .background(
+                Capsule()
+                    .fill(Color.white.opacity(0.10))
+                    .overlay(
+                        Capsule()
+                            .fill((tint ?? .clear).opacity(0.20))
+                    )
+                    .overlay(
+                        Capsule()
+                            .strokeBorder(Color.white.opacity(0.24), lineWidth: 0.75)
+                    )
+            )
+    }
 }
