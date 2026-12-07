@@ -1,9 +1,8 @@
 import SwiftUI
 
-/// 个人设置、液态玻璃主题、灵动岛与小组件同步偏好页面（极简优先排序版）
+/// 个人设置、液态玻璃主题与小组件同步偏好页面（极致纯净版）
 struct SettingsView: View {
     @ObservedObject var settings = AppSettings.shared
-    @ObservedObject var liveActivity = LiveActivityManager.shared
     @State private var showReloadSuccessAlert = false
     @State private var showHelpSheet = false
     
@@ -34,7 +33,7 @@ struct SettingsView: View {
                     .listRowBackground(Color.white.opacity(0.08))
                     
                     // 2. 高频核心：相伴时光
-                    Section(header: Text("相伴时光"), footer: Text("修改后会自动同步至主屏与小组件；侧载安装也可直接长按桌面可配版小组件点「编辑」填入日期。")) {
+                    Section(header: Text("相伴时光"), footer: Text("修改后会自动同步至主屏与小组件；侧载安装也可直接长按桌面小组件点「编辑小组件」填入日期。")) {
                         Toggle("开启在一起纪念日", isOn: $settings.isTogetherEnabled)
                         
                         if settings.isTogetherEnabled {
@@ -66,7 +65,7 @@ struct SettingsView: View {
                     // 3. 高频外观：液态玻璃视觉主题
                     Section(
                         header: Text("液态玻璃视觉主题"),
-                        footer: Text("主 App 与「可配置液态玻璃小组件（跟随主 App）」同步生效。")
+                        footer: Text("主 App 与桌面小组件（跟随主 App 主题时）同步生效。")
                     ) {
                         Picker("主题风格", selection: $settings.themeStyleRaw) {
                             ForEach(AppThemeStyle.allCases) { style in
@@ -77,46 +76,7 @@ struct SettingsView: View {
                     }
                     .listRowBackground(Color.white.opacity(0.08))
                     
-                    // 4. 灵动岛实时活动
-                    Section(
-                        header: Text("灵动岛与锁屏实时活动"),
-                        footer: Text(liveActivity.lastStatusMessage ?? "开启后可在灵动岛与锁屏横幅实时查看余生天数与今日剩余时长。")
-                    ) {
-                        Button {
-                            let now = Date()
-                            let snapshot = LifeCalculator.calculate(
-                                birthDate: settings.birthDate,
-                                targetAge: settings.targetAge,
-                                isTogetherEnabled: settings.isTogetherEnabled,
-                                togetherDate: settings.togetherDate,
-                                partnerName: settings.partnerName,
-                                asOf: now
-                            )
-                            let quote = PhilosophyQuoteRepository.todayQuote(for: now)
-                            liveActivity.startOrUpdate(snapshot: snapshot, quote: quote, userName: settings.userName)
-                        } label: {
-                            HStack {
-                                Image(systemName: "sparkles")
-                                    .foregroundColor(settings.themeStyle.accentColor)
-                                Text(liveActivity.isRunning ? "同步最新进度到灵动岛" : "开启灵动岛实时活动")
-                                    .fontWeight(.semibold)
-                            }
-                        }
-                        
-                        if liveActivity.isRunning {
-                            Button(role: .destructive) {
-                                liveActivity.endAll()
-                            } label: {
-                                HStack {
-                                    Image(systemName: "xmark.circle")
-                                    Text("关闭灵动岛实时活动")
-                                }
-                            }
-                        }
-                    }
-                    .listRowBackground(Color.white.opacity(0.08))
-                    
-                    // 5. 个性化表达
+                    // 4. 个性化表达
                     Section(header: Text("个性化表达")) {
                         HStack {
                             Text("我的称呼")
@@ -136,7 +96,7 @@ struct SettingsView: View {
                     }
                     .listRowBackground(Color.white.opacity(0.08))
                     
-                    // 6. 小组件同步与使用指南（低频收拢）
+                    // 5. 小组件同步与使用指南
                     Section(header: Text("小组件同步与帮助")) {
                         Button(action: {
                             settings.persistAll()
@@ -154,7 +114,7 @@ struct SettingsView: View {
                         }) {
                             HStack {
                                 Image(systemName: "questionmark.circle")
-                                Text("小组件与 Siri 语音使用指南")
+                                Text("小组件使用指南")
                                     .foregroundColor(settings.themeStyle.accentColor)
                             }
                         }
@@ -165,7 +125,7 @@ struct SettingsView: View {
                         HStack {
                             Text("版本号")
                             Spacer()
-                            Text("2.0.0 (Liquid Glass 极简版)")
+                            Text("2.0.0 (Liquid Glass 极简纯净版)")
                                 .foregroundColor(.white.opacity(0.65))
                         }
                     }
@@ -178,12 +138,11 @@ struct SettingsView: View {
             .toolbarColorScheme(.dark, for: .navigationBar)
             .onAppear {
                 settings.persistAll()
-                liveActivity.refreshRunningState()
             }
             .alert("小组件同步指令已发出", isPresented: $showReloadSuccessAlert) {
                 Button("确定", role: .cancel) { }
             } message: {
-                Text("已请求刷新桌面小组件。若使用全能签签名，也可直接在桌面【长按可配版小组件 → 编辑小组件】填入相伴日期。")
+                Text("已请求刷新桌面小组件。若使用全能签签名，也可直接在桌面【长按小组件 → 编辑小组件】填入相伴日期。")
             }
             .sheet(isPresented: $showHelpSheet) {
                 WidgetTroubleshootingView()
@@ -193,7 +152,7 @@ struct SettingsView: View {
     }
 }
 
-/// 小组件与 Siri 使用说明弹窗
+/// 小组件使用说明弹窗
 struct WidgetTroubleshootingView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var settings = AppSettings.shared
@@ -207,20 +166,14 @@ struct WidgetTroubleshootingView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         guideCard(
                             step: "1",
-                            title: "桌面长按可配版小组件 → 编辑小组件",
-                            desc: "添加「人生倒计时 · 液态玻璃可配版」后，长按并点【编辑小组件】，可自由切换主题、展示焦点（双核/纯人生/纯相伴）、箴言开关，或直接填入相伴日期（如 2023-05-20）。"
+                            title: "桌面长按小组件 → 编辑小组件",
+                            desc: "在桌面添加「人生倒计时」小组件后，长按并点【编辑小组件】，可自由切换视觉主题、展示焦点（双核/纯人生/纯相伴）、箴言开关，或直接填入相伴日期（如 2023-05-20）。"
                         )
                         
                         guideCard(
                             step: "2",
-                            title: "一键开启灵动岛实时活动",
-                            desc: "在首页右上角或设置页点击「开启灵动岛实时活动」，即可在灵动岛和锁屏横幅实时查看余生天数、今日剩余时长与相伴天数。"
-                        )
-                        
-                        guideCard(
-                            step: "3",
-                            title: "Siri 语音直达查询",
-                            desc: "直接对 Siri 说「在人生倒计时查询人生进度」或「在人生倒计时查询相伴时光」，无需打开 App 即可语音播报。"
+                            title: "四套光学玻璃主题联动",
+                            desc: "支持星曜流光、黑曜液态、极光薄雾与琥珀暖阳四种风格，可在设置页全局切换，也可在桌面小组件中独立覆盖。"
                         )
                     }
                     .padding()

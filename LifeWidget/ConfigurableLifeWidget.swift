@@ -191,8 +191,8 @@ struct ConfigurableLifeWidget: Widget {
         ) { entry in
             ConfigurableLifeWidgetEntryView(entry: entry)
         }
-        .configurationDisplayName("人生倒计时 · 液态玻璃可配版")
-        .description("支持长按编辑主题风格、展示焦点、箴言开关与相伴纪念日。")
+        .configurationDisplayName("人生倒计时")
+        .description("光学玻璃质感，支持长按编辑主题风格、展示焦点、箴言开关与相伴纪念日。")
         .supportedFamilies([
             .systemSmall,
             .systemMedium,

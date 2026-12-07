@@ -23,7 +23,6 @@
 		
 		/* Widget Sources */
 		B0020001 /* LifeWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0030001 /* LifeWidgetBundle.swift */; };
-		B0020002 /* LifeWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0030002 /* LifeWidget.swift */; };
 		B0020003 /* SmallWidgetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0030003 /* SmallWidgetView.swift */; };
 		B0020004 /* MediumWidgetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0030004 /* MediumWidgetView.swift */; };
 		B0020005 /* LargeWidgetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0030005 /* LargeWidgetView.swift */; };
@@ -32,15 +31,10 @@
 		B0020008 /* PhilosophyQuote.swift in Sources (Widget) */ = {isa = PBXBuildFile; fileRef = A0020003 /* PhilosophyQuote.swift */; };
 		B0020009 /* AppSettings.swift in Sources (Widget) */ = {isa = PBXBuildFile; fileRef = A0020004 /* AppSettings.swift */; };
 		A001000E /* LiquidGlassStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = A002000E /* LiquidGlassStyle.swift */; };
-		A001000F /* LifeLiveActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = A002000F /* LifeLiveActivityAttributes.swift */; };
-		A0010010 /* LiveActivityManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0020010 /* LiveActivityManager.swift */; };
-		A0010011 /* LifeCountdownAppIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0020011 /* LifeCountdownAppIntents.swift */; };
 		A0010012 /* LifeWidgetConfigurationIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0020012 /* LifeWidgetConfigurationIntent.swift */; };
 		A0010013 /* QuickOnboardingSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0020013 /* QuickOnboardingSheet.swift */; };
 		B002000A /* LiquidGlassStyle.swift in Sources (Widget) */ = {isa = PBXBuildFile; fileRef = A002000E /* LiquidGlassStyle.swift */; };
-		B002000B /* LifeLiveActivityAttributes.swift in Sources (Widget) */ = {isa = PBXBuildFile; fileRef = A002000F /* LifeLiveActivityAttributes.swift */; };
 		B002000D /* LifeWidgetConfigurationIntent.swift in Sources (Widget) */ = {isa = PBXBuildFile; fileRef = A0020012 /* LifeWidgetConfigurationIntent.swift */; };
-		B002000E /* LifeLiveActivityWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0030008 /* LifeLiveActivityWidget.swift */; };
 		B002000F /* ConfigurableLifeWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0030009 /* ConfigurableLifeWidget.swift */; };
 /* End PBXBuildFile section */
 
@@ -86,19 +80,14 @@
 		
 		B0010001 /* LifeWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = LifeWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		B0030001 /* LifeWidgetBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LifeWidgetBundle.swift; sourceTree = "<group>"; };
-		B0030002 /* LifeWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LifeWidget.swift; sourceTree = "<group>"; };
 		B0030003 /* SmallWidgetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmallWidgetView.swift; sourceTree = "<group>"; };
 		B0030004 /* MediumWidgetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediumWidgetView.swift; sourceTree = "<group>"; };
 		B0030005 /* LargeWidgetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LargeWidgetView.swift; sourceTree = "<group>"; };
 		B0030006 /* LockScreenWidgetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LockScreenWidgetView.swift; sourceTree = "<group>"; };
 		B0030007 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A002000E /* LiquidGlassStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiquidGlassStyle.swift; sourceTree = "<group>"; };
-		A002000F /* LifeLiveActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LifeLiveActivityAttributes.swift; sourceTree = "<group>"; };
-		A0020010 /* LiveActivityManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveActivityManager.swift; sourceTree = "<group>"; };
-		A0020011 /* LifeCountdownAppIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LifeCountdownAppIntents.swift; sourceTree = "<group>"; };
 		A0020012 /* LifeWidgetConfigurationIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LifeWidgetConfigurationIntent.swift; sourceTree = "<group>"; };
 		A0020013 /* QuickOnboardingSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickOnboardingSheet.swift; sourceTree = "<group>"; };
-		B0030008 /* LifeLiveActivityWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LifeLiveActivityWidget.swift; sourceTree = "<group>"; };
 		B0030009 /* ConfigurableLifeWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfigurableLifeWidget.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -156,8 +145,6 @@
 				A0020002 /* LifeDataModel.swift */,
 				A0020003 /* PhilosophyQuote.swift */,
 				A0020004 /* AppSettings.swift */,
-				A002000F /* LifeLiveActivityAttributes.swift */,
-				A0020010 /* LiveActivityManager.swift */,
 			);
 			path = Models;
 			sourceTree = "<group>";
@@ -189,7 +176,6 @@
 		A0040007 /* Intents */ = {
 			isa = PBXGroup;
 			children = (
-				A0020011 /* LifeCountdownAppIntents.swift */,
 				A0020012 /* LifeWidgetConfigurationIntent.swift */,
 			);
 			path = Intents;
@@ -199,7 +185,6 @@
 			isa = PBXGroup;
 			children = (
 				B0030001 /* LifeWidgetBundle.swift */,
-				B0030002 /* LifeWidget.swift */,
 				B0030009 /* ConfigurableLifeWidget.swift */,
 				B0050002 /* Views */,
 				B0030007 /* Info.plist */,
@@ -214,7 +199,6 @@
 				B0030004 /* MediumWidgetView.swift */,
 				B0030005 /* LargeWidgetView.swift */,
 				B0030006 /* LockScreenWidgetView.swift */,
-				B0030008 /* LifeLiveActivityWidget.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -338,9 +322,6 @@
 				A001000A /* QuotesView.swift in Sources */,
 				A001000B /* SettingsView.swift in Sources */,
 				A001000E /* LiquidGlassStyle.swift in Sources */,
-				A001000F /* LifeLiveActivityAttributes.swift in Sources */,
-				A0010010 /* LiveActivityManager.swift in Sources */,
-				A0010011 /* LifeCountdownAppIntents.swift in Sources */,
 				A0010012 /* LifeWidgetConfigurationIntent.swift in Sources */,
 				A0010013 /* QuickOnboardingSheet.swift in Sources */,
 			);
@@ -351,7 +332,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				B0020001 /* LifeWidgetBundle.swift in Sources */,
-				B0020002 /* LifeWidget.swift in Sources */,
 				B0020003 /* SmallWidgetView.swift in Sources */,
 				B0020004 /* MediumWidgetView.swift in Sources */,
 				B0020005 /* LargeWidgetView.swift in Sources */,
@@ -360,9 +340,7 @@
 				B0020008 /* PhilosophyQuote.swift in Sources (Widget) */,
 				B0020009 /* AppSettings.swift in Sources (Widget) */,
 				B002000A /* LiquidGlassStyle.swift in Sources (Widget) */,
-				B002000B /* LifeLiveActivityAttributes.swift in Sources (Widget) */,
 				B002000D /* LifeWidgetConfigurationIntent.swift in Sources (Widget) */,
-				B002000E /* LifeLiveActivityWidget.swift in Sources */,
 				B002000F /* ConfigurableLifeWidget.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

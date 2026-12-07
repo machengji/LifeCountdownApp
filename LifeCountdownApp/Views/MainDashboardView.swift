@@ -3,7 +3,6 @@ import SwiftUI
 /// 首页核心仪表盘视图（Liquid Glass 液态玻璃版）
 struct MainDashboardView: View {
     @ObservedObject var settings = AppSettings.shared
-    @ObservedObject var liveActivity = LiveActivityManager.shared
     @State private var currentTime = Date()
     
     let timer = Timer.publish(every: 1.0, on: .main, in: .common).autoconnect()
@@ -30,7 +29,7 @@ struct MainDashboardView: View {
                 
                 ScrollView {
                     VStack(spacing: 18) {
-                        // 问候区 + 灵动岛快捷控制胶囊
+                        // 问候区
                         greetingHeader
                         
                         // 核心环形倒计时 Hero 卡片
@@ -55,9 +54,6 @@ struct MainDashboardView: View {
             .navigationTitle("时间印迹")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarColorScheme(.dark, for: .navigationBar)
-            .onAppear {
-                liveActivity.refreshRunningState()
-            }
             .onReceive(timer) { newTime in
                 currentTime = newTime
             }
@@ -65,9 +61,9 @@ struct MainDashboardView: View {
         .preferredColorScheme(.dark)
     }
     
-    // MARK: - 问候区与灵动岛胶囊
+    // MARK: - 问候区
     private var greetingHeader: some View {
-        HStack(alignment: .center, spacing: 12) {
+        HStack {
             VStack(alignment: .leading, spacing: 4) {
                 Text("你好，\(settings.userName)")
                     .font(.system(size: 22, weight: .bold, design: .rounded))
@@ -79,33 +75,6 @@ struct MainDashboardView: View {
             }
             
             Spacer()
-            
-            LiquidGlassGroup(spacing: 8) {
-                Button {
-                    let quote = PhilosophyQuoteRepository.todayQuote(for: currentTime)
-                    if liveActivity.isRunning {
-                        liveActivity.endAll()
-                    } else {
-                        liveActivity.startOrUpdate(snapshot: snapshot, quote: quote, userName: settings.userName)
-                    }
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: liveActivity.isRunning ? "waveform.path.ecg" : "sparkles")
-                            .font(.system(size: 12, weight: .bold))
-                            .foregroundColor(liveActivity.isRunning ? .green : theme.accentColor)
-                        Text(liveActivity.isRunning ? "灵动岛运行中" : "开启灵动岛")
-                            .font(.system(size: 11.5, weight: .semibold, design: .rounded))
-                            .foregroundColor(.white)
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .liquidGlassCapsule(
-                        tint: liveActivity.isRunning ? .green.opacity(0.22) : theme.glassTint,
-                        interactive: true
-                    )
-                }
-                .buttonStyle(.plain)
-            }
         }
         .padding(.top, 4)
     }
