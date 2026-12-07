@@ -39,7 +39,6 @@
 		A0010013 /* QuickOnboardingSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0020013 /* QuickOnboardingSheet.swift */; };
 		B002000A /* LiquidGlassStyle.swift in Sources (Widget) */ = {isa = PBXBuildFile; fileRef = A002000E /* LiquidGlassStyle.swift */; };
 		B002000B /* LifeLiveActivityAttributes.swift in Sources (Widget) */ = {isa = PBXBuildFile; fileRef = A002000F /* LifeLiveActivityAttributes.swift */; };
-		B002000C /* LifeCountdownAppIntents.swift in Sources (Widget) */ = {isa = PBXBuildFile; fileRef = A0020011 /* LifeCountdownAppIntents.swift */; };
 		B002000D /* LifeWidgetConfigurationIntent.swift in Sources (Widget) */ = {isa = PBXBuildFile; fileRef = A0020012 /* LifeWidgetConfigurationIntent.swift */; };
 		B002000E /* LifeLiveActivityWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0030008 /* LifeLiveActivityWidget.swift */; };
 		B002000F /* ConfigurableLifeWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0030009 /* ConfigurableLifeWidget.swift */; };
@@ -362,7 +361,6 @@
 				B0020009 /* AppSettings.swift in Sources (Widget) */,
 				B002000A /* LiquidGlassStyle.swift in Sources (Widget) */,
 				B002000B /* LifeLiveActivityAttributes.swift in Sources (Widget) */,
-				B002000C /* LifeCountdownAppIntents.swift in Sources (Widget) */,
 				B002000D /* LifeWidgetConfigurationIntent.swift in Sources (Widget) */,
 				B002000E /* LifeLiveActivityWidget.swift in Sources */,
 				B002000F /* ConfigurableLifeWidget.swift in Sources */,

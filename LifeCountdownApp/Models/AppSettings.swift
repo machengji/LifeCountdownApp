@@ -336,3 +336,130 @@ final class AppSettings: ObservableObject {
         return nil
     }
 }
+
+/// 统一读取共享快照（供 Siri / App Intents 与可配置小组件共用）
+enum SharedSnapshotReader {
+    static func loadCurrentSnapshot(
+        customTogetherDateRaw: String? = nil,
+        customPartnerName: String? = nil,
+        asOf date: Date = Date()
+    ) -> LifeProgressSnapshot {
+        let sharedConfig = AppSettings.loadSharedConfigFromFile()
+        
+        var udBirth: Double = 0
+        var udTargetAge: Int = 0
+        var udTogetherEnabled: Bool? = nil
+        var udTogetherTs: Double = 0
+        var udPartner: String? = nil
+        
+        for group in AppSettings.appGroupCandidates {
+            if let ud = UserDefaults(suiteName: group) {
+                if udBirth == 0 { udBirth = ud.double(forKey: AppSettings.Keys.birthDate) }
+                if udTargetAge == 0 { udTargetAge = ud.integer(forKey: AppSettings.Keys.targetAge) }
+                if udTogetherEnabled == nil && ud.object(forKey: AppSettings.Keys.isTogetherEnabled) != nil {
+                    udTogetherEnabled = ud.bool(forKey: AppSettings.Keys.isTogetherEnabled)
+                }
+                if udTogetherTs == 0 { udTogetherTs = ud.double(forKey: AppSettings.Keys.togetherDate) }
+                if udPartner == nil { udPartner = ud.string(forKey: AppSettings.Keys.partnerName) }
+            }
+        }
+        
+        let standardDefaults = UserDefaults.standard
+        if udBirth == 0 { udBirth = standardDefaults.double(forKey: AppSettings.Keys.birthDate) }
+        if udTargetAge == 0 { udTargetAge = standardDefaults.integer(forKey: AppSettings.Keys.targetAge) }
+        if udTogetherEnabled == nil && standardDefaults.object(forKey: AppSettings.Keys.isTogetherEnabled) != nil {
+            udTogetherEnabled = standardDefaults.bool(forKey: AppSettings.Keys.isTogetherEnabled)
+        }
+        if udTogetherTs == 0 { udTogetherTs = standardDefaults.double(forKey: AppSettings.Keys.togetherDate) }
+        if udPartner == nil { udPartner = standardDefaults.string(forKey: AppSettings.Keys.partnerName) }
+        
+        let resolvedBirthDate: Date = {
+            if let cfg = sharedConfig, cfg.birthDateTimestamp > 0 {
+                return Date(timeIntervalSince1970: cfg.birthDateTimestamp)
+            }
+            if udBirth > 0 {
+                return Date(timeIntervalSince1970: udBirth)
+            }
+            var comp = DateComponents()
+            comp.year = 2000
+            comp.month = 1
+            comp.day = 1
+            return Calendar.current.date(from: comp) ?? date
+        }()
+        
+        let resolvedTargetAge: Int = {
+            if let cfg = sharedConfig, (40...120).contains(cfg.targetAge) {
+                return cfg.targetAge
+            }
+            if (40...120).contains(udTargetAge) {
+                return udTargetAge
+            }
+            return 80
+        }()
+        
+        let parsedCustomTogether = customTogetherDateRaw.flatMap { LifeCalculator.parseFlexibleDate($0) }
+        let resolvedTogetherDate: Date? = {
+            if let custom = parsedCustomTogether {
+                return custom
+            }
+            if let cfg = sharedConfig, let ts = cfg.togetherDateTimestamp, ts > 0 {
+                return Date(timeIntervalSince1970: ts)
+            }
+            if udTogetherTs > 0 {
+                return Date(timeIntervalSince1970: udTogetherTs)
+            }
+            return nil
+        }()
+        
+        let resolvedTogetherEnabled: Bool = {
+            if parsedCustomTogether != nil {
+                return true
+            }
+            if let cfg = sharedConfig {
+                return cfg.isTogetherEnabled
+            }
+            return udTogetherEnabled ?? (resolvedTogetherDate != nil)
+        }()
+        
+        let resolvedPartnerName: String = {
+            if let custom = customPartnerName?.trimmingCharacters(in: .whitespacesAndNewlines), !custom.isEmpty {
+                return custom
+            }
+            if let cfg = sharedConfig, !cfg.partnerName.isEmpty {
+                return cfg.partnerName
+            }
+            if let up = udPartner, !up.isEmpty {
+                return up
+            }
+            return "TA"
+        }()
+        
+        return LifeCalculator.calculate(
+            birthDate: resolvedBirthDate,
+            targetAge: resolvedTargetAge,
+            isTogetherEnabled: resolvedTogetherEnabled,
+            togetherDate: resolvedTogetherDate,
+            partnerName: resolvedPartnerName,
+            asOf: date
+        )
+    }
+    
+    static func loadThemeStyle() -> AppThemeStyle {
+        if let cfg = AppSettings.loadSharedConfigFromFile(),
+           let raw = cfg.themeStyleRaw,
+           let style = AppThemeStyle(rawValue: raw) {
+            return style
+        }
+        for group in AppSettings.appGroupCandidates {
+            if let raw = UserDefaults(suiteName: group)?.string(forKey: AppSettings.Keys.themeStyle),
+               let style = AppThemeStyle(rawValue: raw) {
+                return style
+            }
+        }
+        if let raw = UserDefaults.standard.string(forKey: AppSettings.Keys.themeStyle),
+           let style = AppThemeStyle(rawValue: raw) {
+            return style
+        }
+        return .starlight
+    }
+}
