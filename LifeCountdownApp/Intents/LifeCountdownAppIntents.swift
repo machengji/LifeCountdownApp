@@ -70,7 +70,7 @@ struct LifeCountdownShortcuts: AppShortcutsProvider {
             phrases: [
                 "在\(.applicationName)查询人生进度",
                 "用\(.applicationName)看看我还剩多少天",
-                "人生倒计时进度"
+                "查看\(.applicationName)进度"
             ],
             shortTitle: "人生倒计时",
             systemImageName: "hourglass"
@@ -81,7 +81,7 @@ struct LifeCountdownShortcuts: AppShortcutsProvider {
             phrases: [
                 "在\(.applicationName)查询相伴时光",
                 "用\(.applicationName)看看在一起多少天",
-                "查询相伴天数"
+                "查看\(.applicationName)相伴天数"
             ],
             shortTitle: "相伴时光",
             systemImageName: "heart.fill"
