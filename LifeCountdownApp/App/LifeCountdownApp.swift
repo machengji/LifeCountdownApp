@@ -11,6 +11,7 @@ struct LifeCountdownApp: App {
 
 struct ContentView: View {
     @ObservedObject var settings = AppSettings.shared
+    @Environment(\.scenePhase) private var scenePhase
     @State private var selectedTab = 0
     @State private var showOnboarding = false
     
@@ -45,6 +46,12 @@ struct ContentView: View {
         .onAppear {
             if !settings.hasCompletedOnboarding {
                 showOnboarding = true
+            }
+            settings.notifyWidgetReload()
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .active {
+                settings.notifyWidgetReload()
             }
         }
         .sheet(isPresented: $showOnboarding) {

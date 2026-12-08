@@ -23,10 +23,49 @@ struct ConfigurableLifeTimelineProvider: AppIntentTimelineProvider {
     }
     
     func timeline(for configuration: LifeWidgetConfigIntent, in context: Context) async -> Timeline<ConfigurableLifeEntry> {
-        let currentDate = Date()
-        let entry = makeEntry(for: currentDate, configuration: configuration)
-        let nextUpdate = Calendar.current.date(byAdding: .minute, value: 30, to: currentDate) ?? currentDate.addingTimeInterval(1800)
-        return Timeline(entries: [entry], policy: .after(nextUpdate))
+        let now = Date()
+        let calendar = Calendar.current
+        var scheduleMap: [Int64: Date] = [:]
+        
+        func addDate(_ d: Date) {
+            let key = Int64(d.timeIntervalSince1970.rounded())
+            scheduleMap[key] = d
+        }
+        
+        // 1. 立即条目
+        addDate(now)
+        
+        // 2. 未来 24 小时内每 15 分钟整点（含精确的次日 00:00 零点，保证小时/分钟倒计时持续准确推进）
+        let minute = calendar.component(.minute, from: now)
+        let second = calendar.component(.second, from: now)
+        let minutesToNextQuarter = 15 - (minute % 15)
+        if let baseQuarter = calendar.date(byAdding: .minute, value: minutesToNextQuarter, to: now),
+           let alignedQuarter = calendar.date(byAdding: .second, value: -second, to: baseQuarter) {
+            for step in 0..<96 {
+                if let tick = calendar.date(byAdding: .minute, value: step * 15, to: alignedQuarter) {
+                    addDate(tick)
+                }
+            }
+        }
+        
+        // 3. 未来 7 天每日 00:00 零点及早/中/晚节点（即使 iOS 多天不唤醒 Extension，跨午夜也能由系统自动精准翻天）
+        let todayStart = calendar.startOfDay(for: now)
+        for dayOffset in 1...7 {
+            if let dayStart = calendar.date(byAdding: .day, value: dayOffset, to: todayStart) {
+                for hourOffset in [0, 6, 12, 18] {
+                    if let node = calendar.date(byAdding: .hour, value: hourOffset, to: dayStart) {
+                        addDate(node)
+                    }
+                }
+            }
+        }
+        
+        let sortedDates = scheduleMap.keys.sorted().compactMap { scheduleMap[$0] }
+        let entries = sortedDates.map { makeEntry(for: $0, configuration: configuration) }
+        
+        // 每 6 小时请求系统补充刷新一次未来时间轴
+        let nextReload = calendar.date(byAdding: .hour, value: 6, to: now) ?? now.addingTimeInterval(21600)
+        return Timeline(entries: entries, policy: .after(nextReload))
     }
     
     private func makeEntry(for date: Date, configuration: LifeWidgetConfigIntent) -> ConfigurableLifeEntry {
