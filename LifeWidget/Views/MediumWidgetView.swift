@@ -30,10 +30,13 @@ struct MediumWidgetView: View {
                 VStack(spacing: 1) {
                     Text(String(format: "%.1f%%", snapshot.lifeProgressRatio * 100))
                         .font(.system(size: 15, weight: .heavy, design: .rounded))
+                        .monospacedDigit()
+                        .kerning(-0.3)
                         .foregroundColor(.white)
                     Text("已走过")
                         .font(.system(size: 9, weight: .medium))
-                        .foregroundColor(.white.opacity(0.55))
+                        .kerning(0.25)
+                        .foregroundColor(.white.opacity(0.65))
                 }
             }
             .frame(width: 82, height: 82)
@@ -43,14 +46,17 @@ struct MediumWidgetView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("余生尚存")
                         .font(.system(size: 10.5, weight: .medium))
-                        .foregroundColor(.white.opacity(0.58))
+                        .kerning(0.25)
+                        .foregroundColor(.white.opacity(0.66))
                     
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text("\(snapshot.remainingLifeDays)")
                             .font(.system(size: 32, weight: .heavy, design: .rounded))
+                            .monospacedDigit()
+                            .kerning(-1.0)
                             .foregroundStyle(
                                 LinearGradient(
-                                    colors: [.white, .white.opacity(0.85)],
+                                    colors: [.white, .white.opacity(0.86)],
                                     startPoint: .top,
                                     endPoint: .bottom
                                 )
@@ -73,11 +79,15 @@ struct MediumWidgetView: View {
                             .foregroundColor(theme.primaryGlow)
                         Text("与\(snapshot.partnerName)相伴 \(togetherDays) 天")
                             .font(.system(size: 11, weight: .bold, design: .rounded))
-                            .foregroundColor(.white.opacity(0.92))
+                            .monospacedDigit()
+                            .kerning(0.25)
+                            .foregroundColor(.white.opacity(0.94))
                             .lineLimit(1)
                         Spacer(minLength: 4)
                         Text("\(snapshot.nextAnniversaryYear ?? 1)周年剩\(snapshot.daysUntilNextAnniversary ?? 0)天")
                             .font(.system(size: 9.5, weight: .semibold))
+                            .monospacedDigit()
+                            .kerning(0.25)
                             .foregroundColor(theme.accentColor)
                             .lineLimit(1)
                     }
@@ -91,11 +101,15 @@ struct MediumWidgetView: View {
                             .frame(width: 5, height: 5)
                         Text("\(snapshot.currentYear)年剩 \(snapshot.yearRemainingDays) 天")
                             .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                            .foregroundColor(.white.opacity(0.90))
+                            .monospacedDigit()
+                            .kerning(0.25)
+                            .foregroundColor(.white.opacity(0.92))
                         Spacer(minLength: 4)
                         Text("今日剩 \(snapshot.dayRemainingHours)h")
                             .font(.system(size: 10, weight: .medium, design: .monospaced))
-                            .foregroundColor(.white.opacity(0.65))
+                            .monospacedDigit()
+                            .kerning(0.25)
+                            .foregroundColor(.white.opacity(0.70))
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
@@ -105,7 +119,8 @@ struct MediumWidgetView: View {
                 if showQuote && !quote.shortContent.isEmpty {
                     Text(quote.shortContent)
                         .font(.system(size: 9.5, weight: .regular))
-                        .foregroundColor(.white.opacity(0.52))
+                        .kerning(0.2)
+                        .foregroundColor(.white.opacity(0.64))
                         .lineLimit(1)
                         .padding(.top, 7)
                 }

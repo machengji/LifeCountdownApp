@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// 多维度时间进度指标展示卡片（Liquid Glass 液态玻璃版）
+/// 多维度时间进度指标展示卡片（Apple 临界阻尼弹簧 + 等宽数字 + Vibrancy 清晰度）
 struct TimeDimensionCard: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let title: String
     let icon: String
     let currentPassed: Int
@@ -19,10 +20,11 @@ struct TimeDimensionCard: View {
                 Spacer()
                 Text(String(format: "%.1f%%", ratio * 100))
                     .font(.system(size: 13, weight: .bold, design: .monospaced))
+                    .monospacedDigit()
                     .foregroundColor(.white)
             }
             
-            // 线性进度条
+            // 线性进度条（临界阻尼弹簧，无冗余回弹）
             GeometryReader { geometry in
                 ZStack(alignment: .leading) {
                     Capsule()
@@ -38,7 +40,10 @@ struct TimeDimensionCard: View {
                             )
                         )
                         .frame(width: max(0, min(geometry.size.width, geometry.size.width * CGFloat(ratio))), height: 7)
-                        .animation(.spring(response: 0.6, dampingFraction: 0.8), value: ratio)
+                        .animation(
+                            reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.4, dampingFraction: 1.0),
+                            value: ratio
+                        )
                 }
             }
             .frame(height: 7)
@@ -46,11 +51,15 @@ struct TimeDimensionCard: View {
             HStack {
                 Text("已流逝 \(currentPassed) \(unit)")
                     .font(.system(size: 11))
-                    .foregroundColor(.white.opacity(0.62))
+                    .monospacedDigit()
+                    .kerning(0.2)
+                    .foregroundColor(.white.opacity(0.66))
                 Spacer()
                 Text("剩余 \(max(0, total - currentPassed)) \(unit)")
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundColor(.white.opacity(0.70))
+                    .monospacedDigit()
+                    .kerning(0.2)
+                    .foregroundColor(.white.opacity(0.75))
             }
         }
         .padding(14)

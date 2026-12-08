@@ -10,6 +10,7 @@ struct QuickOnboardingSheet: View {
     @State private var draftTogetherEnabled: Bool
     @State private var draftTogetherDate: Date
     @State private var draftPartnerName: String
+    @State private var saveFeedbackCount = 0
     
     init() {
         let s = AppSettings.shared
@@ -128,7 +129,8 @@ struct QuickOnboardingSheet: View {
                             .padding(.vertical, 15)
                             .liquidGlassCapsule(tint: theme.primaryGlow.opacity(0.35), interactive: true)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(ApplePressButtonStyle())
+                        .sensoryFeedback(.success, trigger: saveFeedbackCount)
                         .padding(.top, 4)
                     }
                     .padding(.horizontal, 18)
@@ -162,6 +164,7 @@ struct QuickOnboardingSheet: View {
         }
         settings.hasCompletedOnboarding = true
         settings.persistAll()
+        saveFeedbackCount += 1
         dismiss()
     }
 }

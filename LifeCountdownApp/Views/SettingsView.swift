@@ -139,6 +139,7 @@ struct SettingsView: View {
             .onAppear {
                 settings.persistAll()
             }
+            .sensoryFeedback(.success, trigger: showReloadSuccessAlert)
             .alert("小组件同步指令已发出", isPresented: $showReloadSuccessAlert) {
                 Button("确定", role: .cancel) { }
             } message: {

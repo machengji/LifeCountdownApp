@@ -116,28 +116,46 @@ struct StarlightAmbientBackground: View {
 
 /// 液态玻璃卡片修饰符：iOS 26+ 使用原生 .glassEffect，低版本 SDK/系统保持高光磨砂玻璃质感
 struct LiquidGlassCardModifier: ViewModifier {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     let cornerRadius: CGFloat
     let tint: Color?
     let interactive: Bool
     
     func body(content: Content) -> some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26.0, *) {
-            let baseGlass: Glass = {
-                if let tint = tint {
-                    return interactive ? .regular.tint(tint).interactive() : .regular.tint(tint)
-                } else {
-                    return interactive ? .regular.interactive() : .regular
-                }
-            }()
-            content
-                .glassEffect(baseGlass, in: .rect(cornerRadius: cornerRadius))
+        if reduceTransparency {
+            solidFallbackGlass(content: content)
         } else {
+            #if compiler(>=6.2)
+            if #available(iOS 26.0, *) {
+                let baseGlass: Glass = {
+                    if let tint = tint {
+                        return interactive ? .regular.tint(tint).interactive() : .regular.tint(tint)
+                    } else {
+                        return interactive ? .regular.interactive() : .regular
+                    }
+                }()
+                content
+                    .glassEffect(baseGlass, in: .rect(cornerRadius: cornerRadius))
+            } else {
+                fallbackGlass(content: content)
+            }
+            #else
             fallbackGlass(content: content)
+            #endif
         }
-        #else
-        fallbackGlass(content: content)
-        #endif
+    }
+    
+    @ViewBuilder
+    private func solidFallbackGlass(content: Content) -> some View {
+        content
+            .background(
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .fill(Color(red: 0.10, green: 0.11, blue: 0.16).opacity(0.94))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                            .strokeBorder(Color.white.opacity(0.24), lineWidth: 1.0)
+                    )
+            )
     }
     
     @ViewBuilder
@@ -170,29 +188,42 @@ struct LiquidGlassCardModifier: ViewModifier {
     }
 }
 
-/// 液态玻璃胶囊修饰符（用于按钮、标签与灵动岛状态条）
+/// 液态玻璃胶囊修饰符（用于按钮、标签与状态条）
 struct LiquidGlassCapsuleModifier: ViewModifier {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     let tint: Color?
     let interactive: Bool
     
     func body(content: Content) -> some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26.0, *) {
-            let baseGlass: Glass = {
-                if let tint = tint {
-                    return interactive ? .regular.tint(tint).interactive() : .regular.tint(tint)
-                } else {
-                    return interactive ? .regular.interactive() : .regular
-                }
-            }()
+        if reduceTransparency {
             content
-                .glassEffect(baseGlass, in: .capsule)
+                .background(
+                    Capsule()
+                        .fill(Color(red: 0.12, green: 0.13, blue: 0.19).opacity(0.95))
+                        .overlay(
+                            Capsule()
+                                .strokeBorder(Color.white.opacity(0.28), lineWidth: 1.0)
+                        )
+                )
         } else {
+            #if compiler(>=6.2)
+            if #available(iOS 26.0, *) {
+                let baseGlass: Glass = {
+                    if let tint = tint {
+                        return interactive ? .regular.tint(tint).interactive() : .regular.tint(tint)
+                    } else {
+                        return interactive ? .regular.interactive() : .regular
+                    }
+                }()
+                content
+                    .glassEffect(baseGlass, in: .capsule)
+            } else {
+                fallbackCapsule(content: content)
+            }
+            #else
             fallbackCapsule(content: content)
+            #endif
         }
-        #else
-        fallbackCapsule(content: content)
-        #endif
     }
     
     @ViewBuilder
@@ -297,9 +328,9 @@ struct WidgetGlassCardModifier: ViewModifier {
                         .strokeBorder(
                             LinearGradient(
                                 colors: [
-                                    Color.white.opacity(0.26),
+                                    Color.white.opacity(0.30),
                                     Color.white.opacity(0.06),
-                                    Color.white.opacity(0.14)
+                                    Color.white.opacity(0.15)
                                 ],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
@@ -307,6 +338,21 @@ struct WidgetGlassCardModifier: ViewModifier {
                             lineWidth: 0.75
                         )
                 }
+            )
+    }
+}
+
+/// 苹果级按压即时反馈按钮样式：在 Touch-Down 瞬间响应，使用临界阻尼弹簧回归
+struct ApplePressButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.97 : 1.0)
+            .opacity(configuration.isPressed ? 0.92 : 1.0)
+            .animation(
+                reduceMotion ? .easeOut(duration: 0.12) : .spring(response: 0.25, dampingFraction: 1.0),
+                value: configuration.isPressed
             )
     }
 }

@@ -111,7 +111,9 @@ struct ConfigurableLifeWidgetEntryView: View {
                 Spacer()
                 Text("第\(entry.snapshot.nextAnniversaryYear ?? 1)年")
                     .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                    .foregroundColor(.white.opacity(0.75))
+                    .monospacedDigit()
+                    .kerning(0.25)
+                    .foregroundColor(.white.opacity(0.78))
             }
             
             Spacer(minLength: 0)
@@ -120,6 +122,8 @@ struct ConfigurableLifeWidgetEntryView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
                     Text("\(days)")
                         .font(.system(size: 28, weight: .heavy, design: .rounded))
+                        .monospacedDigit()
+                        .kerning(-0.8)
                         .foregroundColor(.white)
                         .minimumScaleFactor(0.7)
                     Text("天")
@@ -129,7 +133,9 @@ struct ConfigurableLifeWidgetEntryView: View {
                 if let formatted = entry.snapshot.togetherDateFormatted {
                     Text("始于 \(formatted)")
                         .font(.system(size: 9))
-                        .foregroundColor(.white.opacity(0.55))
+                        .monospacedDigit()
+                        .kerning(0.25)
+                        .foregroundColor(.white.opacity(0.65))
                 }
             }
             
@@ -138,7 +144,9 @@ struct ConfigurableLifeWidgetEntryView: View {
             HStack {
                 Text("周年剩 \(entry.snapshot.daysUntilNextAnniversary ?? 0) 天")
                     .font(.system(size: 9.5, weight: .semibold))
-                    .foregroundColor(.white.opacity(0.85))
+                    .monospacedDigit()
+                    .kerning(0.25)
+                    .foregroundColor(.white.opacity(0.90))
                 Spacer()
             }
             .padding(.horizontal, 8)

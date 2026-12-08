@@ -28,7 +28,7 @@ struct MainDashboardView: View {
                 StarlightAmbientBackground(theme: theme)
                 
                 ScrollView {
-                    VStack(spacing: 18) {
+                    VStack(spacing: 20) {
                         // 问候区
                         greetingHeader
                         
@@ -67,9 +67,11 @@ struct MainDashboardView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("你好，\(settings.userName)")
                     .font(.system(size: 22, weight: .bold, design: .rounded))
+                    .kerning(-0.4)
                     .foregroundColor(.white)
                 Text(settings.customMotto)
                     .font(.system(size: 13))
+                    .kerning(0.2)
                     .foregroundColor(.white.opacity(0.68))
                     .lineLimit(2)
             }
@@ -97,45 +99,54 @@ struct MainDashboardView: View {
                 VStack(spacing: 3) {
                     Text("已走过时光")
                         .font(.system(size: 11))
-                        .foregroundColor(.white.opacity(0.62))
+                        .kerning(0.2)
+                        .foregroundColor(.white.opacity(0.65))
                     Text("\(snapshot.passedLifeDays)")
                         .font(.system(size: 20, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .kerning(-0.4)
                         .foregroundColor(.white)
                         .contentTransition(.numericText())
                     Text("天")
                         .font(.system(size: 10))
-                        .foregroundColor(.white.opacity(0.55))
+                        .foregroundColor(.white.opacity(0.58))
                 }
                 .frame(maxWidth: .infinity)
                 
-                Divider().background(Color.white.opacity(0.15)).frame(height: 34)
+                Divider().background(Color.white.opacity(0.10)).frame(height: 34)
                 
                 VStack(spacing: 3) {
                     Text("预计尚剩余")
                         .font(.system(size: 11))
-                        .foregroundColor(.white.opacity(0.62))
+                        .kerning(0.2)
+                        .foregroundColor(.white.opacity(0.65))
                     Text("\(snapshot.remainingLifeDays)")
                         .font(.system(size: 20, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .kerning(-0.4)
                         .foregroundColor(theme.accentColor)
                         .contentTransition(.numericText())
                     Text("天")
                         .font(.system(size: 10))
-                        .foregroundColor(.white.opacity(0.55))
+                        .foregroundColor(.white.opacity(0.58))
                 }
                 .frame(maxWidth: .infinity)
                 
-                Divider().background(Color.white.opacity(0.15)).frame(height: 34)
+                Divider().background(Color.white.opacity(0.10)).frame(height: 34)
                 
                 VStack(spacing: 3) {
                     Text("总规划时间")
                         .font(.system(size: 11))
-                        .foregroundColor(.white.opacity(0.62))
+                        .kerning(0.2)
+                        .foregroundColor(.white.opacity(0.65))
                     Text("\(snapshot.totalLifeDays)")
                         .font(.system(size: 20, weight: .bold, design: .rounded))
-                        .foregroundColor(.white.opacity(0.75))
+                        .monospacedDigit()
+                        .kerning(-0.4)
+                        .foregroundColor(.white.opacity(0.78))
                     Text("天")
                         .font(.system(size: 10))
-                        .foregroundColor(.white.opacity(0.55))
+                        .foregroundColor(.white.opacity(0.58))
                 }
                 .frame(maxWidth: .infinity)
             }
@@ -176,6 +187,8 @@ struct MainDashboardView: View {
                     HStack(alignment: .lastTextBaseline, spacing: 3) {
                         Text("\(days)")
                             .font(.system(size: 28, weight: .heavy, design: .rounded))
+                            .monospacedDigit()
+                            .kerning(-0.8)
                             .foregroundColor(Color(red: 1.0, green: 0.48, blue: 0.66))
                             .contentTransition(.numericText())
                         Text("天")
@@ -185,27 +198,31 @@ struct MainDashboardView: View {
                 }
             }
             
-            Divider().background(Color.white.opacity(0.14))
+            Divider().background(Color.white.opacity(0.10))
             
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("距 \(snapshot.nextAnniversaryYear ?? 1) 周年纪念倒计时")
                         .font(.system(size: 11))
-                        .foregroundColor(.white.opacity(0.60))
+                        .kerning(0.2)
+                        .foregroundColor(.white.opacity(0.64))
                     Text("剩 \(snapshot.daysUntilNextAnniversary ?? 0) 天")
                         .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .monospacedDigit()
                         .foregroundColor(Color(red: 1.0, green: 0.48, blue: 0.66))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 
-                Divider().background(Color.white.opacity(0.14)).frame(height: 28)
+                Divider().background(Color.white.opacity(0.10)).frame(height: 28)
                 
                 VStack(alignment: .leading, spacing: 2) {
                     Text("余生陪伴倒计时")
                         .font(.system(size: 11))
-                        .foregroundColor(.white.opacity(0.60))
+                        .kerning(0.2)
+                        .foregroundColor(.white.opacity(0.64))
                     Text("\(snapshot.togetherRemainingDays ?? snapshot.remainingLifeDays) 天")
                         .font(.system(size: 15, weight: .bold, design: .rounded))
+                        .monospacedDigit()
                         .foregroundColor(theme.accentColor)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

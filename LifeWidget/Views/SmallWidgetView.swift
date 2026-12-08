@@ -18,7 +18,9 @@ struct SmallWidgetView: View {
                 
                 Text(String(format: "%.0f%%", snapshot.lifeProgressRatio * 100))
                     .font(.system(size: 10, weight: .bold, design: .monospaced))
-                    .foregroundColor(.white.opacity(0.90))
+                    .monospacedDigit()
+                    .kerning(0.25)
+                    .foregroundColor(.white.opacity(0.92))
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)
                     .widgetGlassCapsule(tint: theme.glassTint)
@@ -31,9 +33,11 @@ struct SmallWidgetView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
                     Text("\(snapshot.remainingLifeDays)")
                         .font(.system(size: 34, weight: .heavy, design: .rounded))
+                        .monospacedDigit()
+                        .kerning(-1.2)
                         .foregroundStyle(
                             LinearGradient(
-                                colors: [.white, .white.opacity(0.84)],
+                                colors: [.white, .white.opacity(0.86)],
                                 startPoint: .top,
                                 endPoint: .bottom
                             )
@@ -48,7 +52,8 @@ struct SmallWidgetView: View {
                 
                 Text("余生 · 目标 \(snapshot.targetAge) 岁")
                     .font(.system(size: 10, weight: .medium))
-                    .foregroundColor(.white.opacity(0.55))
+                    .kerning(0.25)
+                    .foregroundColor(.white.opacity(0.65))
             }
             
             Spacer(minLength: 10)
@@ -61,7 +66,9 @@ struct SmallWidgetView: View {
                         .foregroundColor(theme.primaryGlow)
                     Text("相伴 \(togetherDays) 天")
                         .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                        .foregroundColor(.white.opacity(0.92))
+                        .monospacedDigit()
+                        .kerning(0.25)
+                        .foregroundColor(.white.opacity(0.94))
                         .lineLimit(1)
                     Spacer(minLength: 0)
                 }
@@ -75,7 +82,9 @@ struct SmallWidgetView: View {
                         .frame(width: 5, height: 5)
                     Text("\(snapshot.currentYear)年剩 \(snapshot.yearRemainingDays) 天")
                         .font(.system(size: 10, weight: .semibold, design: .rounded))
-                        .foregroundColor(.white.opacity(0.88))
+                        .monospacedDigit()
+                        .kerning(0.25)
+                        .foregroundColor(.white.opacity(0.92))
                         .lineLimit(1)
                     Spacer(minLength: 0)
                 }

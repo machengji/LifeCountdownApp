@@ -16,14 +16,17 @@ struct LargeWidgetView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("人生倒计时 · 目标 \(snapshot.targetAge) 岁")
                         .font(.system(size: 11, weight: .semibold))
-                        .foregroundColor(.white.opacity(0.60))
+                        .kerning(0.25)
+                        .foregroundColor(.white.opacity(0.68))
                     
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text("\(snapshot.remainingLifeDays)")
                             .font(.system(size: 40, weight: .heavy, design: .rounded))
+                            .monospacedDigit()
+                            .kerning(-1.4)
                             .foregroundStyle(
                                 LinearGradient(
-                                    colors: [.white, .white.opacity(0.84)],
+                                    colors: [.white, .white.opacity(0.86)],
                                     startPoint: .top,
                                     endPoint: .bottom
                                 )
@@ -38,7 +41,9 @@ struct LargeWidgetView: View {
                     
                     Text("已走过 \(snapshot.passedLifeDays) 天 · 今日剩 \(snapshot.dayRemainingHours)h \(snapshot.dayRemainingMinutes)m")
                         .font(.system(size: 10.5, weight: .medium))
-                        .foregroundColor(.white.opacity(0.58))
+                        .monospacedDigit()
+                        .kerning(0.25)
+                        .foregroundColor(.white.opacity(0.65))
                         .lineLimit(1)
                 }
                 
@@ -64,10 +69,13 @@ struct LargeWidgetView: View {
                     VStack(spacing: 1) {
                         Text(String(format: "%.1f%%", snapshot.lifeProgressRatio * 100))
                             .font(.system(size: 15, weight: .heavy, design: .rounded))
+                            .monospacedDigit()
+                            .kerning(-0.3)
                             .foregroundColor(.white)
                         Text("已度过")
                             .font(.system(size: 9, weight: .medium))
-                            .foregroundColor(.white.opacity(0.58))
+                            .kerning(0.25)
+                            .foregroundColor(.white.opacity(0.65))
                     }
                 }
                 .frame(width: 84, height: 84)
@@ -93,6 +101,8 @@ struct LargeWidgetView: View {
                         HStack(alignment: .firstTextBaseline, spacing: 3) {
                             Text("\(togetherDays)")
                                 .font(.system(size: 26, weight: .heavy, design: .rounded))
+                                .monospacedDigit()
+                                .kerning(-0.8)
                                 .foregroundColor(.white)
                                 .minimumScaleFactor(0.7)
                                 .lineLimit(1)
@@ -110,6 +120,8 @@ struct LargeWidgetView: View {
                             )
                             Text("\(snapshot.nextAnniversaryYear ?? 1)周年剩 \(snapshot.daysUntilNextAnniversary ?? 0) 天")
                                 .font(.system(size: 10, weight: .semibold))
+                                .monospacedDigit()
+                                .kerning(0.25)
                                 .foregroundColor(theme.primaryGlow.opacity(0.95))
                                 .lineLimit(1)
                         }
@@ -118,7 +130,9 @@ struct LargeWidgetView: View {
                         
                         Text("余生同行 \(snapshot.togetherRemainingDays ?? snapshot.remainingLifeDays) 天")
                             .font(.system(size: 9.5, weight: .medium))
-                            .foregroundColor(.white.opacity(0.55))
+                            .monospacedDigit()
+                            .kerning(0.25)
+                            .foregroundColor(.white.opacity(0.65))
                             .lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -136,6 +150,8 @@ struct LargeWidgetView: View {
                         HStack(alignment: .firstTextBaseline, spacing: 3) {
                             Text("\(snapshot.yearRemainingDays)")
                                 .font(.system(size: 26, weight: .heavy, design: .rounded))
+                                .monospacedDigit()
+                                .kerning(-0.8)
                                 .foregroundColor(.white)
                                 .minimumScaleFactor(0.7)
                                 .lineLimit(1)
@@ -153,7 +169,9 @@ struct LargeWidgetView: View {
                             )
                             Text("今年已流逝 \(String(format: "%.0f%%", snapshot.yearProgressRatio * 100))")
                                 .font(.system(size: 10, weight: .medium))
-                                .foregroundColor(.white.opacity(0.65))
+                                .monospacedDigit()
+                                .kerning(0.25)
+                                .foregroundColor(.white.opacity(0.70))
                                 .lineLimit(1)
                         }
                     }
@@ -200,15 +218,19 @@ struct LargeWidgetView: View {
                 HStack {
                     Text("0岁")
                         .font(.system(size: 9.5, weight: .medium, design: .monospaced))
-                        .foregroundColor(.white.opacity(0.45))
+                        .kerning(0.25)
+                        .foregroundColor(.white.opacity(0.65))
                     Spacer()
                     Text("已走过 \(String(format: "%.1f%%", snapshot.lifeProgressRatio * 100))")
                         .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .kerning(0.25)
                         .foregroundColor(theme.accentColor)
                     Spacer()
                     Text("\(snapshot.targetAge)岁")
                         .font(.system(size: 9.5, weight: .medium, design: .monospaced))
-                        .foregroundColor(.white.opacity(0.45))
+                        .kerning(0.25)
+                        .foregroundColor(.white.opacity(0.65))
                 }
                 
                 lifeDotTrajectory
@@ -216,7 +238,8 @@ struct LargeWidgetView: View {
                 if showQuote && !quote.shortContent.isEmpty {
                     Text("“\(quote.shortContent)”")
                         .font(.system(size: 10.5, weight: .regular))
-                        .foregroundColor(.white.opacity(0.60))
+                        .kerning(0.2)
+                        .foregroundColor(.white.opacity(0.68))
                         .lineLimit(1)
                 }
             }
@@ -243,11 +266,14 @@ struct LargeWidgetView: View {
             HStack {
                 Text(title)
                     .font(.system(size: 10.5, weight: .semibold))
-                    .foregroundColor(.white.opacity(0.88))
+                    .kerning(0.25)
+                    .foregroundColor(.white.opacity(0.92))
                 Spacer()
                 Text(remain)
                     .font(.system(size: 9.5, weight: .medium, design: .rounded))
-                    .foregroundColor(.white.opacity(0.62))
+                    .monospacedDigit()
+                    .kerning(0.25)
+                    .foregroundColor(.white.opacity(0.68))
                     .lineLimit(1)
             }
             

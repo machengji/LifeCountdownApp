@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// 高品质环形进度条视图
+/// 高品质环形进度条视图（遵循 Apple 临界阻尼弹簧与光学字距规范）
 struct CircularProgressView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let progress: Double // 0.0 ~ 1.0
     var lineWidth: CGFloat = 16
     var primaryColor: Color = Color.orange
@@ -28,22 +29,30 @@ struct CircularProgressView: View {
                     style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
                 )
                 .rotationEffect(.degrees(-90))
-                .animation(.easeInOut(duration: 1.0), value: progress)
+                .animation(
+                    reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.45, dampingFraction: 1.0),
+                    value: progress
+                )
             
             // 环内文字数据
             VStack(spacing: 4) {
                 Text(title)
                     .font(.system(size: 13, weight: .medium, design: .rounded))
-                    .foregroundColor(.secondary)
+                    .kerning(0.3)
+                    .foregroundColor(.white.opacity(0.68))
                 
                 Text(String(format: "%.2f%%", progress * 100))
                     .font(.system(size: 32, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .kerning(-0.8)
+                    .foregroundColor(.white)
                     .contentTransition(.numericText())
                 
                 if let subtitle = subtitle {
                     Text(subtitle)
                         .font(.system(size: 12, weight: .regular))
-                        .foregroundColor(.secondary)
+                        .kerning(0.3)
+                        .foregroundColor(.white.opacity(0.62))
                 }
             }
         }
