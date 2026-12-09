@@ -5,6 +5,7 @@ import AppIntents
 /// 可配置液态玻璃小组件条目
 struct ConfigurableLifeEntry: TimelineEntry {
     let date: Date
+    let nextMidnight: Date
     let snapshot: LifeProgressSnapshot
     let quote: PhilosophyQuote
     let theme: AppThemeStyle
@@ -12,90 +13,98 @@ struct ConfigurableLifeEntry: TimelineEntry {
     let showQuote: Bool
 }
 
-/// 基于 AppIntentConfiguration 的可配置时间轴提供者
+/// 基于 AppIntentConfiguration 的可配置时间轴提供者（轻量 <=15 条，单次读取防内存截断）
 struct ConfigurableLifeTimelineProvider: AppIntentTimelineProvider {
     func placeholder(in context: Context) -> ConfigurableLifeEntry {
-        makeEntry(for: Date(), configuration: LifeWidgetConfigIntent())
+        let now = Date()
+        let input = SharedSnapshotReader.loadResolvedInput(asOf: now)
+        return makeEntry(for: now, input: input, configuration: LifeWidgetConfigIntent())
     }
     
     func snapshot(for configuration: LifeWidgetConfigIntent, in context: Context) async -> ConfigurableLifeEntry {
-        makeEntry(for: Date(), configuration: configuration)
+        let now = Date()
+        let input = SharedSnapshotReader.loadResolvedInput(
+            customTogetherDateRaw: configuration.customTogetherDate,
+            customPartnerName: configuration.customPartnerName,
+            asOf: now
+        )
+        return makeEntry(for: now, input: input, configuration: configuration)
     }
     
     func timeline(for configuration: LifeWidgetConfigIntent, in context: Context) async -> Timeline<ConfigurableLifeEntry> {
         let now = Date()
         let calendar = Calendar.current
-        var scheduleMap: [Int64: Date] = [:]
         
+        // 1. 仅读取一次磁盘与 UserDefaults 配置，杜绝循环内重复 I/O
+        let input = SharedSnapshotReader.loadResolvedInput(
+            customTogetherDateRaw: configuration.customTogetherDate,
+            customPartnerName: configuration.customPartnerName,
+            asOf: now
+        )
+        
+        var scheduleMap: [Int64: Date] = [:]
         func addDate(_ d: Date) {
             let key = Int64(d.timeIntervalSince1970.rounded())
             scheduleMap[key] = d
         }
         
-        // 1. 立即条目
+        // 第 1 条：当前立即生效
         addDate(now)
         
-        // 2. 未来 24 小时内每 15 分钟整点（含精确的次日 00:00 零点，保证小时/分钟倒计时持续准确推进）
-        let minute = calendar.component(.minute, from: now)
-        let second = calendar.component(.second, from: now)
-        let minutesToNextQuarter = 15 - (minute % 15)
-        if let baseQuarter = calendar.date(byAdding: .minute, value: minutesToNextQuarter, to: now),
-           let alignedQuarter = calendar.date(byAdding: .second, value: -second, to: baseQuarter) {
-            for step in 0..<96 {
-                if let tick = calendar.date(byAdding: .minute, value: step * 15, to: alignedQuarter) {
-                    addDate(tick)
-                }
-            }
-        }
-        
-        // 3. 未来 7 天每日 00:00 零点及早/中/晚节点（即使 iOS 多天不唤醒 Extension，跨午夜也能由系统自动精准翻天）
         let todayStart = calendar.startOfDay(for: now)
-        for dayOffset in 1...7 {
-            if let dayStart = calendar.date(byAdding: .day, value: dayOffset, to: todayStart) {
-                for hourOffset in [0, 6, 12, 18] {
-                    if let node = calendar.date(byAdding: .hour, value: hourOffset, to: dayStart) {
-                        addDate(node)
-                    }
-                }
+        let nextMidnight = calendar.date(byAdding: .day, value: 1, to: todayStart) ?? now.addingTimeInterval(86400)
+        
+        // 第 2~5 条（至多 4 条）：今日每 3 小时进度节点（推进今日进度条，且绝不膨胀条数）
+        for hourStep in [6, 12, 15, 18, 21] {
+            if let tick = calendar.date(byAdding: .hour, value: hourStep, to: todayStart),
+               tick > now.addingTimeInterval(60),
+               tick < nextMidnight,
+               scheduleMap.count < 5 {
+                addDate(tick)
             }
         }
         
-        let sortedDates = scheduleMap.keys.sorted().compactMap { scheduleMap[$0] }
-        let entries = sortedDates.map { makeEntry(for: $0, configuration: configuration) }
+        // 未来 10 天每日 00:00:01（跨午夜 +1 秒防毫秒误差落回前一天，确保连续 10 天自动精准翻天）
+        for dayOffset in 1...10 {
+            if let dayStart = calendar.date(byAdding: .day, value: dayOffset, to: todayStart),
+               let afterMidnight = calendar.date(byAdding: .second, value: 1, to: dayStart) {
+                addDate(afterMidnight)
+            }
+        }
         
-        // 每 6 小时请求系统补充刷新一次未来时间轴
-        let nextReload = calendar.date(byAdding: .hour, value: 6, to: now) ?? now.addingTimeInterval(21600)
+        let sortedDates = scheduleMap.keys.sorted().prefix(15).compactMap { scheduleMap[$0] }
+        let entries = sortedDates.map { makeEntry(for: $0, input: input, configuration: configuration) }
+        
+        // 精准在下一个午夜过 5 秒请求补充新一轮时间轴，节省刷新预算
+        let nextReload = calendar.date(byAdding: .second, value: 5, to: nextMidnight) ?? nextMidnight
         return Timeline(entries: entries, policy: .after(nextReload))
     }
     
-    private func makeEntry(for date: Date, configuration: LifeWidgetConfigIntent) -> ConfigurableLifeEntry {
-        let rawSnapshot = SharedSnapshotReader.loadCurrentSnapshot(
-            customTogetherDateRaw: configuration.customTogetherDate,
-            customPartnerName: configuration.customPartnerName,
+    private func makeEntry(
+        for date: Date,
+        input: SharedResolvedInput,
+        configuration: LifeWidgetConfigIntent
+    ) -> ConfigurableLifeEntry {
+        let calendar = Calendar.current
+        let nextMidnight = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: date)) ?? date.addingTimeInterval(86400)
+        
+        let finalSnapshot = LifeCalculator.calculate(
+            birthDate: input.birthDate,
+            targetAge: input.targetAge,
+            isTogetherEnabled: configuration.focusMode == .lifeOnly ? false : input.isTogetherEnabled,
+            togetherDate: configuration.focusMode == .lifeOnly ? nil : input.togetherDate,
+            partnerName: input.partnerName,
             asOf: date
         )
         
-        // 根据展示焦点调整是否显示相伴字段
-        let finalSnapshot: LifeProgressSnapshot
-        if configuration.focusMode == .lifeOnly {
-            finalSnapshot = LifeCalculator.calculate(
-                birthDate: rawSnapshot.birthDate,
-                targetAge: rawSnapshot.targetAge,
-                isTogetherEnabled: false,
-                togetherDate: nil,
-                partnerName: rawSnapshot.partnerName,
-                asOf: date
-            )
-        } else {
-            finalSnapshot = rawSnapshot
-        }
-        
+        let resolvedTheme: AppThemeStyle = (configuration.theme == .followApp) ? input.theme : configuration.theme.resolvedTheme()
         let quote = PhilosophyQuoteRepository.todayQuote(for: date)
         return ConfigurableLifeEntry(
             date: date,
+            nextMidnight: nextMidnight,
             snapshot: finalSnapshot,
             quote: quote,
-            theme: configuration.theme.resolvedTheme(),
+            theme: resolvedTheme,
             focusMode: configuration.focusMode,
             showQuote: configuration.showQuote
         )
@@ -121,14 +130,16 @@ struct ConfigurableLifeWidgetEntryView: View {
                     snapshot: entry.snapshot,
                     quote: entry.quote,
                     theme: entry.theme,
-                    showQuote: entry.showQuote
+                    showQuote: entry.showQuote,
+                    nextMidnight: entry.nextMidnight
                 )
             case .systemLarge:
                 LargeWidgetView(
                     snapshot: entry.snapshot,
                     quote: entry.quote,
                     theme: entry.theme,
-                    showQuote: entry.showQuote
+                    showQuote: entry.showQuote,
+                    nextMidnight: entry.nextMidnight
                 )
             case .accessoryCircular, .accessoryRectangular, .accessoryInline:
                 LockScreenWidgetView(snapshot: entry.snapshot, quote: entry.quote)

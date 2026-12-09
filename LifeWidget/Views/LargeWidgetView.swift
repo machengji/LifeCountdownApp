@@ -8,6 +8,7 @@ struct LargeWidgetView: View {
     let quote: PhilosophyQuote
     var theme: AppThemeStyle = .starlight
     var showQuote: Bool = true
+    var nextMidnight: Date? = nil
     
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -39,7 +40,7 @@ struct LargeWidgetView: View {
                             .foregroundColor(theme.accentColor)
                     }
                     
-                    Text("已走过 \(snapshot.passedLifeDays) 天 · 今日剩 \(snapshot.dayRemainingHours)h \(snapshot.dayRemainingMinutes)m")
+                    Text("已走过 \(snapshot.passedLifeDays) 天 · 规划 \(snapshot.totalLifeDays) 天")
                         .font(.system(size: 10.5, weight: .medium))
                         .monospacedDigit()
                         .kerning(0.25)
@@ -200,12 +201,31 @@ struct LargeWidgetView: View {
                     
                     Spacer(minLength: 6)
                     
-                    compactProgressRow(
-                        title: "今日",
-                        remain: "剩\(snapshot.dayRemainingHours)h\(snapshot.dayRemainingMinutes)m",
-                        ratio: snapshot.dayProgressRatio,
-                        color: theme.accentColor
-                    )
+                    if let midnight = nextMidnight {
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text("今日剩余")
+                                    .font(.system(size: 10.5, weight: .semibold))
+                                    .kerning(0.25)
+                                    .foregroundColor(.white.opacity(0.92))
+                                Spacer(minLength: 4)
+                                Text(midnight, style: .timer)
+                                    .font(.system(size: 9.5, weight: .medium, design: .rounded))
+                                    .monospacedDigit()
+                                    .multilineTextAlignment(.trailing)
+                                    .foregroundColor(.white.opacity(0.75))
+                                    .lineLimit(1)
+                            }
+                            compactProgressBar(ratio: snapshot.dayProgressRatio, color: theme.accentColor)
+                        }
+                    } else {
+                        compactProgressRow(
+                            title: "今日",
+                            remain: "剩\(snapshot.dayRemainingHours)h\(snapshot.dayRemainingMinutes)m",
+                            ratio: snapshot.dayProgressRatio,
+                            color: theme.accentColor
+                        )
+                    }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .padding(13)

@@ -7,6 +7,7 @@ struct MediumWidgetView: View {
     let quote: PhilosophyQuote
     var theme: AppThemeStyle = .starlight
     var showQuote: Bool = true
+    var nextMidnight: Date? = nil
     
     var body: some View {
         HStack(spacing: 18) {
@@ -105,11 +106,23 @@ struct MediumWidgetView: View {
                             .kerning(0.25)
                             .foregroundColor(.white.opacity(0.92))
                         Spacer(minLength: 4)
-                        Text("今日剩 \(snapshot.dayRemainingHours)h")
+                        if let midnight = nextMidnight {
+                            HStack(spacing: 2) {
+                                Text("今日")
+                                Text(midnight, style: .timer)
+                            }
                             .font(.system(size: 10, weight: .medium, design: .monospaced))
                             .monospacedDigit()
-                            .kerning(0.25)
-                            .foregroundColor(.white.opacity(0.70))
+                            .kerning(0.2)
+                            .foregroundColor(.white.opacity(0.74))
+                            .lineLimit(1)
+                        } else {
+                            Text("今日剩 \(snapshot.dayRemainingHours)h")
+                                .font(.system(size: 10, weight: .medium, design: .monospaced))
+                                .monospacedDigit()
+                                .kerning(0.25)
+                                .foregroundColor(.white.opacity(0.70))
+                        }
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)

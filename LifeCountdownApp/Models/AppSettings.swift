@@ -337,13 +337,23 @@ final class AppSettings: ObservableObject {
     }
 }
 
-/// 统一读取共享快照（供 Siri / App Intents 与可配置小组件共用）
+/// 解析后的单次共享输入（避免在 Widget timeline 循环中重复读取磁盘与 UserDefaults）
+struct SharedResolvedInput {
+    let birthDate: Date
+    let targetAge: Int
+    let isTogetherEnabled: Bool
+    let togetherDate: Date?
+    let partnerName: String
+    let theme: AppThemeStyle
+}
+
+/// 统一读取共享快照（供可配置小组件使用）
 enum SharedSnapshotReader {
-    static func loadCurrentSnapshot(
+    static func loadResolvedInput(
         customTogetherDateRaw: String? = nil,
         customPartnerName: String? = nil,
-        asOf date: Date = Date()
-    ) -> LifeProgressSnapshot {
+        asOf fallbackDate: Date = Date()
+    ) -> SharedResolvedInput {
         let sharedConfig = AppSettings.loadSharedConfigFromFile()
         
         var udBirth: Double = 0
@@ -351,6 +361,7 @@ enum SharedSnapshotReader {
         var udTogetherEnabled: Bool? = nil
         var udTogetherTs: Double = 0
         var udPartner: String? = nil
+        var udThemeRaw: String? = sharedConfig?.themeStyleRaw
         
         for group in AppSettings.appGroupCandidates {
             if let ud = UserDefaults(suiteName: group) {
@@ -361,6 +372,7 @@ enum SharedSnapshotReader {
                 }
                 if udTogetherTs == 0 { udTogetherTs = ud.double(forKey: AppSettings.Keys.togetherDate) }
                 if udPartner == nil { udPartner = ud.string(forKey: AppSettings.Keys.partnerName) }
+                if udThemeRaw == nil { udThemeRaw = ud.string(forKey: AppSettings.Keys.themeStyle) }
             }
         }
         
@@ -372,6 +384,7 @@ enum SharedSnapshotReader {
         }
         if udTogetherTs == 0 { udTogetherTs = standardDefaults.double(forKey: AppSettings.Keys.togetherDate) }
         if udPartner == nil { udPartner = standardDefaults.string(forKey: AppSettings.Keys.partnerName) }
+        if udThemeRaw == nil { udThemeRaw = standardDefaults.string(forKey: AppSettings.Keys.themeStyle) }
         
         let resolvedBirthDate: Date = {
             if let cfg = sharedConfig, cfg.birthDateTimestamp > 0 {
@@ -384,7 +397,7 @@ enum SharedSnapshotReader {
             comp.year = 2000
             comp.month = 1
             comp.day = 1
-            return Calendar.current.date(from: comp) ?? date
+            return Calendar.current.date(from: comp) ?? fallbackDate
         }()
         
         let resolvedTargetAge: Int = {
@@ -434,32 +447,39 @@ enum SharedSnapshotReader {
             return "TA"
         }()
         
-        return LifeCalculator.calculate(
+        let resolvedTheme = udThemeRaw.flatMap { AppThemeStyle(rawValue: $0) } ?? .starlight
+        
+        return SharedResolvedInput(
             birthDate: resolvedBirthDate,
             targetAge: resolvedTargetAge,
             isTogetherEnabled: resolvedTogetherEnabled,
             togetherDate: resolvedTogetherDate,
             partnerName: resolvedPartnerName,
+            theme: resolvedTheme
+        )
+    }
+    
+    static func loadCurrentSnapshot(
+        customTogetherDateRaw: String? = nil,
+        customPartnerName: String? = nil,
+        asOf date: Date = Date()
+    ) -> LifeProgressSnapshot {
+        let input = loadResolvedInput(
+            customTogetherDateRaw: customTogetherDateRaw,
+            customPartnerName: customPartnerName,
+            asOf: date
+        )
+        return LifeCalculator.calculate(
+            birthDate: input.birthDate,
+            targetAge: input.targetAge,
+            isTogetherEnabled: input.isTogetherEnabled,
+            togetherDate: input.togetherDate,
+            partnerName: input.partnerName,
             asOf: date
         )
     }
     
     static func loadThemeStyle() -> AppThemeStyle {
-        if let cfg = AppSettings.loadSharedConfigFromFile(),
-           let raw = cfg.themeStyleRaw,
-           let style = AppThemeStyle(rawValue: raw) {
-            return style
-        }
-        for group in AppSettings.appGroupCandidates {
-            if let raw = UserDefaults(suiteName: group)?.string(forKey: AppSettings.Keys.themeStyle),
-               let style = AppThemeStyle(rawValue: raw) {
-                return style
-            }
-        }
-        if let raw = UserDefaults.standard.string(forKey: AppSettings.Keys.themeStyle),
-           let style = AppThemeStyle(rawValue: raw) {
-            return style
-        }
-        return .starlight
+        loadResolvedInput().theme
     }
 }
