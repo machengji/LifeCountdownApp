@@ -11,6 +11,7 @@ struct ConfigurableLifeEntry: TimelineEntry {
     let theme: AppThemeStyle
     let focusMode: WidgetFocusMode
     let showQuote: Bool
+    let customCountdowns: [CustomCountdownEvent]
 }
 
 /// 基于 AppIntentConfiguration 的可配置时间轴提供者（轻量 <=15 条，单次读取防内存截断）
@@ -41,6 +42,24 @@ struct ConfigurableLifeTimelineProvider: AppIntentTimelineProvider {
             customPartnerName: configuration.customPartnerName,
             asOf: now
         )
+        
+        // 记录组件级覆盖状态，便于主 App 识别冲突与提供一键重置
+        let hasCustomPartner = !(configuration.customPartnerName?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+        let hasCustomDate = LifeCalculator.parseFlexibleDate(configuration.customTogetherDate ?? "") != nil
+        let themeOverrideRaw: String? = (configuration.theme == .followApp) ? nil : configuration.theme.rawValue
+        if hasCustomPartner || hasCustomDate || themeOverrideRaw != nil || configuration.focusMode != .balanced {
+            AppSettings.saveIntentOverrideRecord(
+                WidgetIntentOverrideRecord(
+                    hasCustomPartnerName: hasCustomPartner,
+                    hasCustomTogetherDate: hasCustomDate,
+                    themeOverrideRaw: themeOverrideRaw,
+                    focusModeRaw: configuration.focusMode.rawValue,
+                    updatedAt: now.timeIntervalSince1970
+                )
+            )
+        } else {
+            AppSettings.clearIntentOverrideRecord()
+        }
         
         var scheduleMap: [Int64: Date] = [:]
         func addDate(_ d: Date) {
@@ -97,7 +116,7 @@ struct ConfigurableLifeTimelineProvider: AppIntentTimelineProvider {
             asOf: date
         )
         
-        let resolvedTheme: AppThemeStyle = (configuration.theme == .followApp) ? input.theme : configuration.theme.resolvedTheme()
+        let resolvedTheme: AppThemeStyle = (configuration.theme == .followApp) ? input.theme : configuration.theme.resolvedTheme(fallback: input.theme)
         let quote = PhilosophyQuoteRepository.todayQuote(for: date)
         return ConfigurableLifeEntry(
             date: date,
@@ -106,7 +125,8 @@ struct ConfigurableLifeTimelineProvider: AppIntentTimelineProvider {
             quote: quote,
             theme: resolvedTheme,
             focusMode: configuration.focusMode,
-            showQuote: configuration.showQuote
+            showQuote: configuration.showQuote,
+            customCountdowns: input.customCountdowns
         )
     }
 }
@@ -120,10 +140,14 @@ struct ConfigurableLifeWidgetEntryView: View {
         Group {
             switch family {
             case .systemSmall:
-                if entry.focusMode == .togetherFocus, let togetherDays = entry.snapshot.togetherDays {
+                if entry.focusMode != .lifeOnly, let togetherDays = entry.snapshot.togetherDays {
                     togetherSmallGlassView(days: togetherDays)
                 } else {
-                    SmallWidgetView(snapshot: entry.snapshot, theme: entry.theme)
+                    SmallWidgetView(
+                        snapshot: entry.snapshot,
+                        theme: entry.theme,
+                        customCountdowns: entry.customCountdowns
+                    )
                 }
             case .systemMedium:
                 MediumWidgetView(
@@ -131,7 +155,8 @@ struct ConfigurableLifeWidgetEntryView: View {
                     quote: entry.quote,
                     theme: entry.theme,
                     showQuote: entry.showQuote,
-                    nextMidnight: entry.nextMidnight
+                    nextMidnight: entry.nextMidnight,
+                    customCountdowns: entry.customCountdowns
                 )
             case .systemLarge:
                 LargeWidgetView(
@@ -139,12 +164,17 @@ struct ConfigurableLifeWidgetEntryView: View {
                     quote: entry.quote,
                     theme: entry.theme,
                     showQuote: entry.showQuote,
-                    nextMidnight: entry.nextMidnight
+                    nextMidnight: entry.nextMidnight,
+                    customCountdowns: entry.customCountdowns
                 )
             case .accessoryCircular, .accessoryRectangular, .accessoryInline:
                 LockScreenWidgetView(snapshot: entry.snapshot, quote: entry.quote)
             default:
-                SmallWidgetView(snapshot: entry.snapshot, theme: entry.theme)
+                SmallWidgetView(
+                    snapshot: entry.snapshot,
+                    theme: entry.theme,
+                    customCountdowns: entry.customCountdowns
+                )
             }
         }
         .unredacted()

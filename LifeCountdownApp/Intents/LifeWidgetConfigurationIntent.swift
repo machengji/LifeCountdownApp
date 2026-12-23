@@ -20,9 +20,9 @@ enum WidgetThemeOption: String, AppEnum {
         .amber: "琥珀暖阳"
     ]
     
-    func resolvedTheme() -> AppThemeStyle {
+    func resolvedTheme(fallback: AppThemeStyle? = nil) -> AppThemeStyle {
         switch self {
-        case .followApp: return SharedSnapshotReader.loadThemeStyle()
+        case .followApp: return fallback ?? SharedSnapshotReader.loadThemeStyle()
         case .starlight: return .starlight
         case .obsidian: return .obsidian
         case .aurora: return .aurora

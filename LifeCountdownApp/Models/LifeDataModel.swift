@@ -1,5 +1,38 @@
 import Foundation
 
+/// 用户自定义倒计时 / 纪念日事件（支持未来倒计时与过去正计时，并跨进程同步到小组件）
+struct CustomCountdownEvent: Identifiable, Codable, Equatable {
+    var id: UUID = UUID()
+    var title: String
+    var targetDate: Date
+    var icon: String = "star.fill"
+    var colorKey: String = "cyan" // pink | cyan | amber | violet | emerald
+    var isPinned: Bool = false
+    
+    /// 距离目标日期的自然日差值：>0 表示未来还有多少天，0 表示今天，<0 表示已过去多少天
+    func dayDelta(asOf currentDate: Date = Date()) -> Int {
+        let cal = Calendar.current
+        let startNow = cal.startOfDay(for: currentDate)
+        let startTarget = cal.startOfDay(for: targetDate)
+        return cal.dateComponents([.day], from: startNow, to: startTarget).day ?? 0
+    }
+    
+    var formattedDate: String {
+        LifeCalculator.formatDotDate(targetDate)
+    }
+    
+    func statusPrefix(asOf currentDate: Date = Date()) -> String {
+        let delta = dayDelta(asOf: currentDate)
+        if delta > 0 { return "还有" }
+        if delta == 0 { return "就是今天" }
+        return "已经"
+    }
+    
+    func absoluteDays(asOf currentDate: Date = Date()) -> Int {
+        abs(dayDelta(asOf: currentDate))
+    }
+}
+
 /// 人生时间、相伴时光与多维度时间流逝计算器
 struct LifeProgressSnapshot {
     let birthDate: Date
@@ -71,7 +104,10 @@ enum LifeCalculator {
                 comp.year = y
                 comp.month = m
                 comp.day = d
-                if let validDate = calendar.date(from: comp) {
+                if let validDate = calendar.date(from: comp),
+                   calendar.component(.year, from: validDate) == y,
+                   calendar.component(.month, from: validDate) == m,
+                   calendar.component(.day, from: validDate) == d {
                     return calendar.startOfDay(for: validDate)
                 }
             }
@@ -88,7 +124,10 @@ enum LifeCalculator {
             comp.year = y
             comp.month = m
             comp.day = d
-            if let validDate = calendar.date(from: comp) {
+            if let validDate = calendar.date(from: comp),
+               calendar.component(.year, from: validDate) == y,
+               calendar.component(.month, from: validDate) == m,
+               calendar.component(.day, from: validDate) == d {
                 return calendar.startOfDay(for: validDate)
             }
         }
@@ -126,10 +165,11 @@ enum LifeCalculator {
         let lifeProgressRatio = min(1.0, max(0.0, Double(passedDays) / Double(totalDays)))
         
         // 2. 一生总月份与当前月份
-        let totalMonths = targetAge * 12
+        let safeTargetAge = max(1, targetAge)
+        let totalMonths = safeTargetAge * 12
         let passedMonths = max(0, calendar.dateComponents([.month], from: startOfBirth, to: startOfCurrent).month ?? 0)
         let remainingMonths = max(0, totalMonths - passedMonths)
-        let currentMonthIndex = min(totalMonths - 1, passedMonths)
+        let currentMonthIndex = min(max(0, totalMonths - 1), passedMonths)
         
         // 3. 在一起天数与陪伴倒计时计算
         var calculatedTogetherDays: Int? = nil

@@ -9,43 +9,94 @@ struct LargeWidgetView: View {
     var theme: AppThemeStyle = .starlight
     var showQuote: Bool = true
     var nextMidnight: Date? = nil
+    var customCountdowns: [CustomCountdownEvent] = []
+    
+    private var topCountdowns: [CustomCountdownEvent] {
+        let sorted = customCountdowns.sorted { lhs, rhs in
+            if lhs.isPinned != rhs.isPinned { return lhs.isPinned }
+            return lhs.targetDate < rhs.targetDate
+        }
+        return Array(sorted.prefix(3))
+    }
     
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            // MARK: - 1. 顶部主视觉区：超大数字锚点 + 发光进度环
+            // MARK: - 1. 顶部主视觉区：相伴模式时以「在一起多久」为核心锚点 + 发光进度环
             HStack(alignment: .center, spacing: 14) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("人生倒计时 · 目标 \(snapshot.targetAge) 岁")
-                        .font(.system(size: 11, weight: .semibold))
-                        .kerning(0.25)
-                        .foregroundColor(.white.opacity(0.68))
-                    
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text("\(snapshot.remainingLifeDays)")
-                            .font(.system(size: 40, weight: .heavy, design: .rounded))
-                            .monospacedDigit()
-                            .kerning(-1.4)
-                            .foregroundStyle(
-                                LinearGradient(
-                                    colors: [.white, .white.opacity(0.86)],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                )
-                            )
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.65)
+                if let togetherDays = snapshot.togetherDays {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 5) {
+                            Image(systemName: "heart.fill")
+                                .font(.system(size: 11))
+                                .foregroundColor(Color(red: 1.0, green: 0.48, blue: 0.68))
+                            Text("和 \(snapshot.partnerName) 在一起 · 始于 \(snapshot.togetherDateFormatted ?? "")")
+                                .font(.system(size: 11, weight: .semibold))
+                                .kerning(0.25)
+                                .foregroundColor(.white.opacity(0.75))
+                                .lineLimit(1)
+                        }
                         
-                        Text("天")
-                            .font(.system(size: 14, weight: .bold, design: .rounded))
-                            .foregroundColor(theme.accentColor)
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Text("\(togetherDays)")
+                                .font(.system(size: 40, weight: .heavy, design: .rounded))
+                                .monospacedDigit()
+                                .kerning(-1.4)
+                                .foregroundStyle(
+                                    LinearGradient(
+                                        colors: [.white, Color(red: 1.0, green: 0.56, blue: 0.74)],
+                                        startPoint: .top,
+                                        endPoint: .bottom
+                                    )
+                                )
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.65)
+                            
+                            Text("天")
+                                .font(.system(size: 14, weight: .bold, design: .rounded))
+                                .foregroundColor(Color(red: 1.0, green: 0.48, blue: 0.68))
+                        }
+                        
+                        Text("距 \(snapshot.nextAnniversaryYear ?? 1) 周年剩 \(snapshot.daysUntilNextAnniversary ?? 0) 天 · 余生 \(snapshot.remainingLifeDays) 天")
+                            .font(.system(size: 10.5, weight: .medium))
+                            .monospacedDigit()
+                            .kerning(0.25)
+                            .foregroundColor(.white.opacity(0.68))
+                            .lineLimit(1)
                     }
-                    
-                    Text("已走过 \(snapshot.passedLifeDays) 天 · 规划 \(snapshot.totalLifeDays) 天")
-                        .font(.system(size: 10.5, weight: .medium))
-                        .monospacedDigit()
-                        .kerning(0.25)
-                        .foregroundColor(.white.opacity(0.65))
-                        .lineLimit(1)
+                } else {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("人生倒计时 · 目标 \(snapshot.targetAge) 岁")
+                            .font(.system(size: 11, weight: .semibold))
+                            .kerning(0.25)
+                            .foregroundColor(.white.opacity(0.68))
+                        
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Text("\(snapshot.remainingLifeDays)")
+                                .font(.system(size: 40, weight: .heavy, design: .rounded))
+                                .monospacedDigit()
+                                .kerning(-1.4)
+                                .foregroundStyle(
+                                    LinearGradient(
+                                        colors: [.white, .white.opacity(0.86)],
+                                        startPoint: .top,
+                                        endPoint: .bottom
+                                    )
+                                )
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.65)
+                            
+                            Text("天")
+                                .font(.system(size: 14, weight: .bold, design: .rounded))
+                                .foregroundColor(theme.accentColor)
+                        }
+                        
+                        Text("已走过 \(snapshot.passedLifeDays) 天 · 规划 \(snapshot.totalLifeDays) 天")
+                            .font(.system(size: 10.5, weight: .medium))
+                            .monospacedDigit()
+                            .kerning(0.25)
+                            .foregroundColor(.white.opacity(0.65))
+                            .lineLimit(1)
+                    }
                 }
                 
                 Spacer(minLength: 6)
@@ -181,50 +232,82 @@ struct LargeWidgetView: View {
                     .widgetGlassCard(cornerRadius: 18, tint: theme.primaryGlow)
                 }
                 
-                // 右卡：年 / 月 / 日三联微光细进度条
+                // 右卡：若有自定义倒计时优先展示（最多 3 条），否则展示年 / 月 / 日三联进度条
                 VStack(alignment: .leading, spacing: 0) {
-                    compactProgressRow(
-                        title: "\(snapshot.currentYear)年",
-                        remain: "剩\(snapshot.yearRemainingDays)天",
-                        ratio: snapshot.yearProgressRatio,
-                        color: theme.secondaryGlow
-                    )
-                    
-                    Spacer(minLength: 6)
-                    
-                    compactProgressRow(
-                        title: "\(snapshot.currentMonth)月",
-                        remain: "剩\(snapshot.monthRemainingDays)天",
-                        ratio: snapshot.monthProgressRatio,
-                        color: theme.primaryGlow
-                    )
-                    
-                    Spacer(minLength: 6)
-                    
-                    if let midnight = nextMidnight {
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                Text("今日剩余")
-                                    .font(.system(size: 10.5, weight: .semibold))
-                                    .kerning(0.25)
-                                    .foregroundColor(.white.opacity(0.92))
+                    if !topCountdowns.isEmpty {
+                        HStack(spacing: 4) {
+                            Image(systemName: "star.fill")
+                                .font(.system(size: 9.5))
+                                .foregroundColor(theme.accentColor)
+                            Text("重要倒计时")
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .foregroundColor(.white.opacity(0.88))
+                        }
+                        Spacer(minLength: 6)
+                        ForEach(Array(topCountdowns.enumerated()), id: \.element.id) { idx, item in
+                            HStack(spacing: 5) {
+                                Image(systemName: item.icon)
+                                    .font(.system(size: 9.5))
+                                    .foregroundColor(theme.accentColor)
+                                Text(item.title)
+                                    .font(.system(size: 10.5, weight: .medium))
+                                    .foregroundColor(.white.opacity(0.90))
+                                    .lineLimit(1)
                                 Spacer(minLength: 4)
-                                Text(midnight, style: .timer)
-                                    .font(.system(size: 9.5, weight: .medium, design: .rounded))
+                                Text(item.dayDelta(asOf: snapshot.currentDate) == 0 ? "今天" : "\(item.statusPrefix(asOf: snapshot.currentDate))\(item.absoluteDays(asOf: snapshot.currentDate))天")
+                                    .font(.system(size: 10, weight: .bold, design: .rounded))
                                     .monospacedDigit()
-                                    .multilineTextAlignment(.trailing)
-                                    .foregroundColor(.white.opacity(0.75))
+                                    .foregroundColor(theme.accentColor)
                                     .lineLimit(1)
                             }
-                            compactProgressBar(ratio: snapshot.dayProgressRatio, color: theme.accentColor)
+                            if idx < topCountdowns.count - 1 {
+                                Spacer(minLength: 6)
+                            }
                         }
                     } else {
                         compactProgressRow(
-                            title: "今日",
-                            remain: "剩\(snapshot.dayRemainingHours)h\(snapshot.dayRemainingMinutes)m",
-                            ratio: snapshot.dayProgressRatio,
-                            color: theme.accentColor
+                            title: "\(snapshot.currentYear)年",
+                            remain: "剩\(snapshot.yearRemainingDays)天",
+                            ratio: snapshot.yearProgressRatio,
+                            color: theme.secondaryGlow
                         )
+                        
+                        Spacer(minLength: 6)
+                        
+                        compactProgressRow(
+                            title: "\(snapshot.currentMonth)月",
+                            remain: "剩\(snapshot.monthRemainingDays)天",
+                            ratio: snapshot.monthProgressRatio,
+                            color: theme.primaryGlow
+                        )
+                        
+                        Spacer(minLength: 6)
+                        
+                        if let midnight = nextMidnight {
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack {
+                                    Text("今日剩余")
+                                        .font(.system(size: 10.5, weight: .semibold))
+                                        .kerning(0.25)
+                                        .foregroundColor(.white.opacity(0.92))
+                                    Spacer(minLength: 4)
+                                    Text(midnight, style: .timer)
+                                        .font(.system(size: 9.5, weight: .medium, design: .rounded))
+                                        .monospacedDigit()
+                                        .multilineTextAlignment(.trailing)
+                                        .foregroundColor(.white.opacity(0.75))
+                                        .lineLimit(1)
+                                }
+                                compactProgressBar(ratio: snapshot.dayProgressRatio, color: theme.accentColor)
+                            }
+                        } else {
+                            compactProgressRow(
+                                title: "今日",
+                                remain: "剩\(snapshot.dayRemainingHours)h\(snapshot.dayRemainingMinutes)m",
+                                ratio: snapshot.dayProgressRatio,
+                                color: theme.accentColor
+                            )
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

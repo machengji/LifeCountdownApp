@@ -8,6 +8,11 @@ struct MediumWidgetView: View {
     var theme: AppThemeStyle = .starlight
     var showQuote: Bool = true
     var nextMidnight: Date? = nil
+    var customCountdowns: [CustomCountdownEvent] = []
+    
+    private var pinnedCountdown: CustomCountdownEvent? {
+        customCountdowns.first(where: { $0.isPinned }) ?? customCountdowns.first
+    }
     
     var body: some View {
         HStack(spacing: 18) {
@@ -42,54 +47,105 @@ struct MediumWidgetView: View {
             }
             .frame(width: 82, height: 82)
             
-            // 右侧：高对比度大数字 + 单一液态玻璃胶囊 + 呼吸留白
+            // 右侧：开启相伴时以「在一起多久」为主视觉 C 位，否则展示余生天数
             VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("余生尚存")
-                        .font(.system(size: 10.5, weight: .medium))
-                        .kerning(0.25)
-                        .foregroundColor(.white.opacity(0.66))
-                    
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text("\(snapshot.remainingLifeDays)")
-                            .font(.system(size: 32, weight: .heavy, design: .rounded))
-                            .monospacedDigit()
-                            .kerning(-1.0)
-                            .foregroundStyle(
-                                LinearGradient(
-                                    colors: [.white, .white.opacity(0.86)],
-                                    startPoint: .top,
-                                    endPoint: .bottom
+                if let togetherDays = snapshot.togetherDays {
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "heart.fill")
+                                .font(.system(size: 10))
+                                .foregroundColor(Color(red: 1.0, green: 0.48, blue: 0.68))
+                            Text("与\(snapshot.partnerName)在一起")
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .kerning(0.25)
+                                .foregroundColor(.white.opacity(0.76))
+                                .lineLimit(1)
+                        }
+                        
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Text("\(togetherDays)")
+                                .font(.system(size: 32, weight: .heavy, design: .rounded))
+                                .monospacedDigit()
+                                .kerning(-1.0)
+                                .foregroundStyle(
+                                    LinearGradient(
+                                        colors: [.white, Color(red: 1.0, green: 0.56, blue: 0.74)],
+                                        startPoint: .top,
+                                        endPoint: .bottom
+                                    )
                                 )
-                            )
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                        Text("天")
-                            .font(.system(size: 12.5, weight: .bold, design: .rounded))
-                            .foregroundColor(theme.accentColor)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                            Text("天")
+                                .font(.system(size: 12.5, weight: .bold, design: .rounded))
+                                .foregroundColor(Color(red: 1.0, green: 0.48, blue: 0.68))
+                        }
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("余生尚存")
+                            .font(.system(size: 10.5, weight: .medium))
+                            .kerning(0.25)
+                            .foregroundColor(.white.opacity(0.66))
+                        
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Text("\(snapshot.remainingLifeDays)")
+                                .font(.system(size: 32, weight: .heavy, design: .rounded))
+                                .monospacedDigit()
+                                .kerning(-1.0)
+                                .foregroundStyle(
+                                    LinearGradient(
+                                        colors: [.white, .white.opacity(0.86)],
+                                        startPoint: .top,
+                                        endPoint: .bottom
+                                    )
+                                )
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                            Text("天")
+                                .font(.system(size: 12.5, weight: .bold, design: .rounded))
+                                .foregroundColor(theme.accentColor)
+                        }
                     }
                 }
                 
                 Spacer(minLength: 8)
                 
-                // 核心胶囊：相伴模式优先展示相伴时光，否则展示今日/年度焦点
-                if let togetherDays = snapshot.togetherDays {
+                // 核心胶囊：若有置顶自定义倒计时优先展示，否则展示周年 / 余生信息
+                if let pinned = pinnedCountdown {
                     HStack(spacing: 6) {
-                        Image(systemName: "heart.fill")
+                        Image(systemName: pinned.icon)
                             .font(.system(size: 10))
-                            .foregroundColor(theme.primaryGlow)
-                        Text("与\(snapshot.partnerName)相伴 \(togetherDays) 天")
-                            .font(.system(size: 11, weight: .bold, design: .rounded))
-                            .monospacedDigit()
-                            .kerning(0.25)
+                            .foregroundColor(theme.accentColor)
+                        Text(pinned.title)
+                            .font(.system(size: 10.5, weight: .bold, design: .rounded))
                             .foregroundColor(.white.opacity(0.94))
                             .lineLimit(1)
                         Spacer(minLength: 4)
-                        Text("\(snapshot.nextAnniversaryYear ?? 1)周年剩\(snapshot.daysUntilNextAnniversary ?? 0)天")
-                            .font(.system(size: 9.5, weight: .semibold))
+                        Text(pinned.dayDelta(asOf: snapshot.currentDate) == 0 ? "今天" : "\(pinned.statusPrefix(asOf: snapshot.currentDate))\(pinned.absoluteDays(asOf: snapshot.currentDate))天")
+                            .font(.system(size: 10, weight: .bold, design: .rounded))
                             .monospacedDigit()
-                            .kerning(0.25)
                             .foregroundColor(theme.accentColor)
+                            .lineLimit(1)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .widgetGlassCapsule(tint: theme.glassTint)
+                } else if snapshot.togetherDays != nil {
+                    HStack(spacing: 6) {
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 9.5))
+                            .foregroundColor(theme.primaryGlow)
+                        Text("\(snapshot.nextAnniversaryYear ?? 1)周年剩 \(snapshot.daysUntilNextAnniversary ?? 0) 天")
+                            .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                            .foregroundColor(.white.opacity(0.94))
+                            .lineLimit(1)
+                        Spacer(minLength: 4)
+                        Text("余生 \(snapshot.remainingLifeDays)天")
+                            .font(.system(size: 9.5, weight: .medium))
+                            .monospacedDigit()
+                            .foregroundColor(.white.opacity(0.70))
                             .lineLimit(1)
                     }
                     .padding(.horizontal, 10)

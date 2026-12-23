@@ -97,9 +97,38 @@ struct SettingsView: View {
                     .listRowBackground(Color.white.opacity(0.08))
                     
                     // 5. 小组件同步与使用指南
-                    Section(header: Text("小组件同步与帮助")) {
+                    Section(header: Text("小组件同步与诊断")) {
+                        let diag = settings.syncDiagnostics()
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(spacing: 6) {
+                                Circle()
+                                    .fill(diag.isSharedContainerReady ? Color.green : Color.orange)
+                                    .frame(width: 8, height: 8)
+                                Text(diag.isSharedContainerReady ? "共享通道已打通" : "未检测到 App Group 共享容器")
+                                    .font(.system(size: 13.5, weight: .semibold))
+                                    .foregroundColor(.white)
+                            }
+                            if diag.isSharedContainerReady {
+                                Text("容器：\(diag.activeContainerGroups.joined(separator: ", "))")
+                                    .font(.system(size: 11, design: .monospaced))
+                                    .foregroundColor(.white.opacity(0.62))
+                                if let override = diag.intentOverride, override.hasAnyOverride {
+                                    Text("提示：检测到桌面小组件手动覆盖了【\(override.summaryDescription)】，该项会优先于主 App 设置。如需恢复联动，请长按小组件点「编辑小组件」清空覆盖。")
+                                        .font(.system(size: 11.5))
+                                        .foregroundColor(.yellow.opacity(0.90))
+                                        .lineSpacing(2)
+                                }
+                            } else {
+                                Text("当前签名证书未授权 App Group（常见于免费/全能签重签），主 App 与小组件沙盒隔离。请重新签名并勾选 App Groups，或长按桌面小组件点「编辑小组件」直接填入相伴日期。")
+                                    .font(.system(size: 11.5))
+                                    .foregroundColor(.orange.opacity(0.92))
+                                    .lineSpacing(2)
+                            }
+                        }
+                        .padding(.vertical, 4)
+                        
                         Button(action: {
-                            settings.persistAll()
+                            settings.persistAll(source: .app, reloadWidgets: true)
                             showReloadSuccessAlert = true
                         }) {
                             HStack {
@@ -137,7 +166,7 @@ struct SettingsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .onAppear {
-                settings.persistAll()
+                settings.syncFromSharedIfNewer()
             }
             .sensoryFeedback(.success, trigger: showReloadSuccessAlert)
             .alert("小组件同步指令已发出", isPresented: $showReloadSuccessAlert) {

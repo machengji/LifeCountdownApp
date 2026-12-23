@@ -3,7 +3,7 @@ import WidgetKit
 import Combine
 
 /// 共享存储配置数据结构（用于主 App 与 WidgetExtension 物理文件直接共享）
-struct SharedAppConfig: Codable {
+struct SharedAppConfig: Codable, Equatable {
     var birthDateTimestamp: Double
     var targetAge: Int
     var userName: String
@@ -13,7 +13,51 @@ struct SharedAppConfig: Codable {
     var partnerName: String
     var themeStyleRaw: String?
     var hasCompletedOnboarding: Bool?
+    var customCountdowns: [CustomCountdownEvent]?
     var lastUpdated: Double
+    var source: String? // "app" | "intent" | "migration"
+}
+
+/// 共享配置冲突解决与来源枚举
+enum ConfigSyncSource: String {
+    case app
+    case intent
+    case migration
+}
+
+/// 桌面小组件手动覆盖记录（用于主 App 诊断提示，防止误以为“数据不同步”）
+struct WidgetIntentOverrideRecord: Codable, Equatable {
+    var hasCustomPartnerName: Bool
+    var hasCustomTogetherDate: Bool
+    var themeOverrideRaw: String?
+    var focusModeRaw: String
+    var updatedAt: Double
+    
+    var hasAnyOverride: Bool {
+        hasCustomPartnerName || hasCustomTogetherDate || themeOverrideRaw != nil || focusModeRaw != "balanced"
+    }
+    
+    var summaryDescription: String {
+        var parts: [String] = []
+        if hasCustomPartnerName { parts.append("伴侣称呼") }
+        if hasCustomTogetherDate { parts.append("相伴起始日") }
+        if let t = themeOverrideRaw, !t.isEmpty { parts.append("独立主题") }
+        if focusModeRaw != "balanced" { parts.append("展示焦点") }
+        return parts.joined(separator: "、")
+    }
+}
+
+/// 小组件同步通道体检报告（用于排查侧载/证书 AppGroup 失配导致的不同步）
+struct SyncDiagnostics {
+    let bundleIdentifier: String
+    let provisionAppGroups: [String]
+    let activeContainerGroups: [String]
+    let lastUpdated: Double
+    let intentOverride: WidgetIntentOverrideRecord?
+    
+    var isSharedContainerReady: Bool {
+        !activeContainerGroups.isEmpty
+    }
 }
 
 /// 用户全局偏好配置与小组件共享数据管理器
@@ -22,6 +66,13 @@ final class AppSettings: ObservableObject {
     
     static let defaultAppGroup = "group.com.lifecountdown.app"
     private static let configFileName = "life_config.json"
+    private static let intentOverrideFileName = "widget_intent_override.json"
+    
+    /// 防止 syncFromSharedIfNewer 与 didSet 写回形成死循环
+    private var isApplyingExternalConfig = false
+    /// 合并短时间内的连续属性变更（如滑块/Stepper/TextField 输入）
+    private var pendingPersistWorkItem: DispatchWorkItem?
+    private var pendingReloadWidgets = false
     
     /// 从当前 App 或 Extension 捆绑包中动态解析 embedded.mobileprovision 中的真实 App Group 授权
     static func detectAppGroupsFromProvision() -> [String] {
@@ -54,23 +105,44 @@ final class AppSettings: ObservableObject {
         return foundGroups
     }
     
-    /// 获取当前可能存在的所有 AppGroup 标识符候选（兼容个人免费证书侧载重命名 BundleID 的情况）
+    /// 将 Widget Extension 的 BundleID 归一化为主 App 的 BundleID
+    /// 兼容 .LifeWidget / .widget / .Widget 以及侧载工具追加的任意扩展末段
+    private static func normalizedHostBundleIdentifier() -> String? {
+        guard let bundleId = Bundle.main.bundleIdentifier, !bundleId.isEmpty else { return nil }
+        let knownSuffixes = [".LifeWidget", ".widget", ".Widget", ".LifeWidgetExtension"]
+        for suffix in knownSuffixes {
+            if bundleId.hasSuffix(suffix) {
+                return String(bundleId.dropLast(suffix.count))
+            }
+        }
+        // 若当前进程位于 .appex 扩展包中，剥离最后一段后缀作为宿主 BundleID
+        if Bundle.main.bundleURL.pathExtension.lowercased() == "appex",
+           let lastDot = bundleId.lastIndex(of: ".") {
+            return String(bundleId[..<lastDot])
+        }
+        return bundleId
+    }
+    
+    /// 获取当前可能存在的所有 AppGroup 标识符候选（优先使用签名描述文件中的真实 Group）
     static var appGroupCandidates: [String] {
-        var candidates = [defaultAppGroup]
+        var candidates: [String] = []
         
-        // 1. 动态从签名 provision 中读取真实的 App Group
-        let provisionGroups = detectAppGroupsFromProvision()
-        for g in provisionGroups where !candidates.contains(g) {
+        // 1. 最优先：动态从签名 embedded.mobileprovision 中读取真实的 App Group
+        for g in detectAppGroupsFromProvision() where !candidates.contains(g) {
             candidates.append(g)
         }
         
-        // 2. 基于当前实际 BundleID 推断候选 Group
-        if let bundleId = Bundle.main.bundleIdentifier {
-            let cleanId = bundleId.replacingOccurrences(of: ".LifeWidget", with: "")
-            let customGroup = "group.\(cleanId)"
+        // 2. 次优先：基于宿主真实 BundleID 推断的 Group（兼容侧载重命名）
+        if let hostId = normalizedHostBundleIdentifier() {
+            let customGroup = "group.\(hostId)"
             if !candidates.contains(customGroup) {
                 candidates.append(customGroup)
             }
+        }
+        
+        // 3. 工程默认 App Group
+        if !candidates.contains(defaultAppGroup) {
+            candidates.append(defaultAppGroup)
         }
         return candidates
     }
@@ -87,43 +159,52 @@ final class AppSettings: ObservableObject {
         static let partnerName = "user_partner_name"
         static let themeStyle = "user_theme_style"
         static let hasCompletedOnboarding = "has_completed_onboarding"
+        static let customCountdowns = "user_custom_countdowns_json"
+        static let intentOverrideRecord = "widget_intent_override_record_json"
+        static let lastUpdated = "user_config_last_updated"
     }
     
     @Published var birthDate: Date {
-        didSet { persistAll() }
+        didSet { schedulePersist(reloadWidgets: true) }
     }
     
     @Published var targetAge: Int {
-        didSet { persistAll() }
+        didSet { schedulePersist(reloadWidgets: true) }
     }
     
     @Published var userName: String {
-        didSet { persistAll() }
+        didSet { schedulePersist(reloadWidgets: false) }
     }
     
     @Published var customMotto: String {
-        didSet { persistAll() }
+        didSet { schedulePersist(reloadWidgets: false) }
     }
     
     @Published var isTogetherEnabled: Bool {
-        didSet { persistAll() }
+        didSet { schedulePersist(reloadWidgets: true) }
     }
     
     @Published var togetherDate: Date {
-        didSet { persistAll() }
+        didSet { schedulePersist(reloadWidgets: true) }
     }
     
     @Published var partnerName: String {
-        didSet { persistAll() }
+        didSet { schedulePersist(reloadWidgets: true) }
     }
     
     @Published var themeStyleRaw: String {
-        didSet { persistAll() }
+        didSet { schedulePersist(reloadWidgets: true) }
     }
     
     @Published var hasCompletedOnboarding: Bool {
-        didSet { persistAll() }
+        didSet { schedulePersist(reloadWidgets: false) }
     }
+    
+    @Published var customCountdowns: [CustomCountdownEvent] {
+        didSet { schedulePersist(reloadWidgets: true) }
+    }
+    
+    private(set) var lastUpdated: Double = 0
     
     var themeStyle: AppThemeStyle {
         get { AppThemeStyle(rawValue: themeStyleRaw) ?? .starlight }
@@ -131,79 +212,16 @@ final class AppSettings: ObservableObject {
     }
     
     init() {
-        // 1. 优先从共享物理文件加载配置
-        if let config = AppSettings.loadSharedConfigFromFile() {
-            self.birthDate = Date(timeIntervalSince1970: config.birthDateTimestamp)
-            self.targetAge = config.targetAge
-            self.userName = config.userName
-            self.customMotto = config.customMotto
-            self.isTogetherEnabled = config.isTogetherEnabled
-            if let ts = config.togetherDateTimestamp, ts > 0 {
-                self.togetherDate = Date(timeIntervalSince1970: ts)
-            } else {
-                var comp = DateComponents()
-                comp.year = 2025
-                comp.month = 7
-                comp.day = 6
-                self.togetherDate = Calendar.current.date(from: comp) ?? Date()
-            }
-            self.partnerName = config.partnerName
-            self.themeStyleRaw = config.themeStyleRaw ?? AppThemeStyle.starlight.rawValue
-            self.hasCompletedOnboarding = config.hasCompletedOnboarding ?? true
-            return
-        }
+        let resolved = AppSettings.resolveLatestConfig()
         
-        // 2. 尝试从各个候选 AppGroup UserDefaults 或 Standard 读取
-        var loadedBirth: Double = 0
-        var loadedTargetAge: Int = 0
-        var loadedName: String? = nil
-        var loadedMotto: String? = nil
-        var loadedTogetherEnabled: Bool? = nil
-        var loadedTogetherTs: Double = 0
-        var loadedPartner: String? = nil
-        
-        for group in AppSettings.appGroupCandidates {
-            if let ud = UserDefaults(suiteName: group) {
-                if loadedBirth == 0 { loadedBirth = ud.double(forKey: Keys.birthDate) }
-                if loadedTargetAge == 0 { loadedTargetAge = ud.integer(forKey: Keys.targetAge) }
-                if loadedName == nil { loadedName = ud.string(forKey: Keys.userName) }
-                if loadedMotto == nil { loadedMotto = ud.string(forKey: Keys.customMotto) }
-                if loadedTogetherEnabled == nil && ud.object(forKey: Keys.isTogetherEnabled) != nil {
-                    loadedTogetherEnabled = ud.bool(forKey: Keys.isTogetherEnabled)
-                }
-                if loadedTogetherTs == 0 { loadedTogetherTs = ud.double(forKey: Keys.togetherDate) }
-                if loadedPartner == nil { loadedPartner = ud.string(forKey: Keys.partnerName) }
-            }
-        }
-        
-        // Standard defaults
-        if loadedBirth == 0 { loadedBirth = standardDefaults.double(forKey: Keys.birthDate) }
-        if loadedTargetAge == 0 { loadedTargetAge = standardDefaults.integer(forKey: Keys.targetAge) }
-        if loadedName == nil { loadedName = standardDefaults.string(forKey: Keys.userName) }
-        if loadedMotto == nil { loadedMotto = standardDefaults.string(forKey: Keys.customMotto) }
-        if loadedTogetherEnabled == nil && standardDefaults.object(forKey: Keys.isTogetherEnabled) != nil {
-            loadedTogetherEnabled = standardDefaults.bool(forKey: Keys.isTogetherEnabled)
-        }
-        if loadedTogetherTs == 0 { loadedTogetherTs = standardDefaults.double(forKey: Keys.togetherDate) }
-        if loadedPartner == nil { loadedPartner = standardDefaults.string(forKey: Keys.partnerName) }
-        
-        if loadedBirth > 0 {
-            self.birthDate = Date(timeIntervalSince1970: loadedBirth)
-        } else {
-            var components = DateComponents()
-            components.year = 2000
-            components.month = 1
-            components.day = 1
-            self.birthDate = Calendar.current.date(from: components) ?? Date()
-        }
-        
-        self.targetAge = loadedTargetAge > 0 ? loadedTargetAge : 80
-        self.userName = loadedName ?? "探索者"
-        self.customMotto = loadedMotto ?? "向死而生，活在当下每一个瞬间。"
-        self.isTogetherEnabled = loadedTogetherEnabled ?? true
-        
-        if loadedTogetherTs > 0 {
-            self.togetherDate = Date(timeIntervalSince1970: loadedTogetherTs)
+        self.isApplyingExternalConfig = true
+        self.birthDate = Date(timeIntervalSince1970: resolved.birthDateTimestamp)
+        self.targetAge = resolved.targetAge
+        self.userName = resolved.userName
+        self.customMotto = resolved.customMotto
+        self.isTogetherEnabled = resolved.isTogetherEnabled
+        if let ts = resolved.togetherDateTimestamp, ts > 0 {
+            self.togetherDate = Date(timeIntervalSince1970: ts)
         } else {
             var comp = DateComponents()
             comp.year = 2025
@@ -211,90 +229,211 @@ final class AppSettings: ObservableObject {
             comp.day = 6
             self.togetherDate = Calendar.current.date(from: comp) ?? Date()
         }
+        self.partnerName = resolved.partnerName
+        self.themeStyleRaw = resolved.themeStyleRaw ?? AppThemeStyle.starlight.rawValue
+        self.hasCompletedOnboarding = resolved.hasCompletedOnboarding ?? false
+        self.customCountdowns = resolved.customCountdowns ?? []
+        self.lastUpdated = resolved.lastUpdated
+        self.isApplyingExternalConfig = false
         
-        self.partnerName = loadedPartner ?? "TA"
-        
-        var loadedThemeRaw: String? = nil
-        for group in AppSettings.appGroupCandidates {
-            if loadedThemeRaw == nil, let ud = UserDefaults(suiteName: group) {
-                loadedThemeRaw = ud.string(forKey: Keys.themeStyle)
-            }
+        // 仅在尚未存在共享快照时做首次迁移写入
+        if AppSettings.loadSharedConfigFromFile() == nil {
+            persistAll(source: .migration, reloadWidgets: false)
         }
-        if loadedThemeRaw == nil {
-            loadedThemeRaw = standardDefaults.string(forKey: Keys.themeStyle)
-        }
-        self.themeStyleRaw = loadedThemeRaw ?? AppThemeStyle.starlight.rawValue
-        
-        var loadedOnboarding: Bool? = nil
-        for group in AppSettings.appGroupCandidates {
-            if loadedOnboarding == nil, let ud = UserDefaults(suiteName: group),
-               ud.object(forKey: Keys.hasCompletedOnboarding) != nil {
-                loadedOnboarding = ud.bool(forKey: Keys.hasCompletedOnboarding)
-            }
-        }
-        if loadedOnboarding == nil, standardDefaults.object(forKey: Keys.hasCompletedOnboarding) != nil {
-            loadedOnboarding = standardDefaults.bool(forKey: Keys.hasCompletedOnboarding)
-        }
-        // 若是全新安装（既无明确标记又未设置过自定义生日），默认 false 触发 10 秒极简引导
-        self.hasCompletedOnboarding = loadedOnboarding ?? (loadedBirth > 0)
-        
-        persistAll()
     }
     
-    /// 保存并强力广播刷新小组件
-    func persistAll() {
-        let birthTs = birthDate.timeIntervalSince1970
-        let togetherTs = togetherDate.timeIntervalSince1970
-        
-        // 1. 写入所有可用的 AppGroup UserDefaults
-        for group in AppSettings.appGroupCandidates {
-            if let ud = UserDefaults(suiteName: group) {
-                ud.set(birthTs, forKey: Keys.birthDate)
-                ud.set(targetAge, forKey: Keys.targetAge)
-                ud.set(userName, forKey: Keys.userName)
-                ud.set(customMotto, forKey: Keys.customMotto)
-                ud.set(isTogetherEnabled, forKey: Keys.isTogetherEnabled)
-                ud.set(togetherTs, forKey: Keys.togetherDate)
-                ud.set(partnerName, forKey: Keys.partnerName)
-                ud.set(themeStyleRaw, forKey: Keys.themeStyle)
-                ud.set(hasCompletedOnboarding, forKey: Keys.hasCompletedOnboarding)
-                ud.synchronize()
-            }
+    // MARK: - 自定义倒计时 CRUD
+    
+    func upsertCountdown(_ event: CustomCountdownEvent) {
+        if let idx = customCountdowns.firstIndex(where: { $0.id == event.id }) {
+            customCountdowns[idx] = event
+        } else {
+            customCountdowns.append(event)
         }
+        sortCountdowns()
+        persistAll(source: .app, reloadWidgets: true)
+    }
+    
+    func deleteCountdown(id: UUID) {
+        customCountdowns.removeAll { $0.id == id }
+        persistAll(source: .app, reloadWidgets: true)
+    }
+    
+    func togglePinCountdown(id: UUID) {
+        guard let idx = customCountdowns.firstIndex(where: { $0.id == id }) else { return }
+        customCountdowns[idx].isPinned.toggle()
+        sortCountdowns()
+        persistAll(source: .app, reloadWidgets: true)
+    }
+    
+    private func sortCountdowns() {
+        customCountdowns.sort { lhs, rhs in
+            if lhs.isPinned != rhs.isPinned { return lhs.isPinned }
+            return lhs.targetDate < rhs.targetDate
+        }
+    }
+    
+    /// 延迟合并连续变更，防止快速调节 Stepper / 输入框时高频写盘与刷组件
+    private func schedulePersist(reloadWidgets: Bool, delay: TimeInterval = 0.20) {
+        guard !isApplyingExternalConfig else { return }
+        pendingReloadWidgets = pendingReloadWidgets || reloadWidgets
+        pendingPersistWorkItem?.cancel()
+        let item = DispatchWorkItem { [weak self] in
+            guard let self = self else { return }
+            let shouldReload = self.pendingReloadWidgets
+            self.pendingReloadWidgets = false
+            self.persistAll(source: .app, reloadWidgets: shouldReload)
+        }
+        pendingPersistWorkItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
+    }
+    
+    /// App 退到后台或切回桌面时立即冲刷未落盘改动，避免防抖任务被挂起导致小组件读到旧值
+    func flushPendingPersistIfNeeded() {
+        guard pendingPersistWorkItem != nil else { return }
+        let shouldReload = pendingReloadWidgets
+        pendingReloadWidgets = false
+        persistAll(source: .app, reloadWidgets: shouldReload)
+    }
+    
+    /// 保存并广播刷新小组件（支持外部显式调用立即落盘）
+    func persistAll(source: ConfigSyncSource = .app, reloadWidgets: Bool = true) {
+        pendingPersistWorkItem?.cancel()
+        pendingPersistWorkItem = nil
+        pendingReloadWidgets = false
         
-        // 2. 写入 Standard UserDefaults
-        standardDefaults.set(birthTs, forKey: Keys.birthDate)
-        standardDefaults.set(targetAge, forKey: Keys.targetAge)
-        standardDefaults.set(userName, forKey: Keys.userName)
-        standardDefaults.set(customMotto, forKey: Keys.customMotto)
-        standardDefaults.set(isTogetherEnabled, forKey: Keys.isTogetherEnabled)
-        standardDefaults.set(togetherTs, forKey: Keys.togetherDate)
-        standardDefaults.set(partnerName, forKey: Keys.partnerName)
-        standardDefaults.set(themeStyleRaw, forKey: Keys.themeStyle)
-        standardDefaults.set(hasCompletedOnboarding, forKey: Keys.hasCompletedOnboarding)
-        standardDefaults.synchronize()
+        let now = Date().timeIntervalSince1970
+        lastUpdated = now
         
-        // 3. 写入 AppGroup 共享磁盘文件
         let config = SharedAppConfig(
-            birthDateTimestamp: birthTs,
+            birthDateTimestamp: birthDate.timeIntervalSince1970,
             targetAge: targetAge,
             userName: userName,
             customMotto: customMotto,
             isTogetherEnabled: isTogetherEnabled,
-            togetherDateTimestamp: togetherTs,
+            togetherDateTimestamp: togetherDate.timeIntervalSince1970,
             partnerName: partnerName,
             themeStyleRaw: themeStyleRaw,
             hasCompletedOnboarding: hasCompletedOnboarding,
-            lastUpdated: Date().timeIntervalSince1970
+            customCountdowns: customCountdowns,
+            lastUpdated: now,
+            source: source.rawValue
         )
-        AppSettings.saveSharedConfigToFile(config)
         
-        // 4. 立即请求重载所有 Widget 时间轴
-        notifyWidgetReload()
+        AppSettings.writeConfigToAllStores(config)
+        
+        if reloadWidgets {
+            notifyWidgetReload()
+        }
+    }
+    
+    /// 场景回到前台时检查共享存储是否有更新，按 lastUpdated 合并
+    func syncFromSharedIfNewer() {
+        let latest = AppSettings.resolveLatestConfig()
+        guard latest.lastUpdated > self.lastUpdated + 0.001 else { return }
+        
+        isApplyingExternalConfig = true
+        self.birthDate = Date(timeIntervalSince1970: latest.birthDateTimestamp)
+        if (40...120).contains(latest.targetAge) {
+            self.targetAge = latest.targetAge
+        }
+        if !latest.userName.isEmpty {
+            self.userName = latest.userName
+        }
+        if !latest.customMotto.isEmpty {
+            self.customMotto = latest.customMotto
+        }
+        self.isTogetherEnabled = latest.isTogetherEnabled
+        if let ts = latest.togetherDateTimestamp, ts > 0 {
+            self.togetherDate = Date(timeIntervalSince1970: ts)
+        }
+        if !latest.partnerName.isEmpty {
+            self.partnerName = latest.partnerName
+        }
+        if let themeRaw = latest.themeStyleRaw, !themeRaw.isEmpty {
+            self.themeStyleRaw = themeRaw
+        }
+        if let onboarded = latest.hasCompletedOnboarding {
+            self.hasCompletedOnboarding = onboarded
+        }
+        if let countdowns = latest.customCountdowns {
+            self.customCountdowns = countdowns
+        }
+        self.lastUpdated = latest.lastUpdated
+        isApplyingExternalConfig = false
     }
     
     func notifyWidgetReload() {
         WidgetCenter.shared.reloadAllTimelines()
+    }
+    
+    /// 获取同步通道体检信息
+    func syncDiagnostics() -> SyncDiagnostics {
+        let activeGroups = AppSettings.appGroupCandidates.filter {
+            FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) != nil
+        }
+        return SyncDiagnostics(
+            bundleIdentifier: Bundle.main.bundleIdentifier ?? "unknown",
+            provisionAppGroups: AppSettings.detectAppGroupsFromProvision(),
+            activeContainerGroups: activeGroups,
+            lastUpdated: lastUpdated,
+            intentOverride: AppSettings.loadIntentOverrideRecord()
+        )
+    }
+    
+    // MARK: - 小组件 Intent 覆盖状态记录（跨进程诊断）
+    static func saveIntentOverrideRecord(_ record: WidgetIntentOverrideRecord) {
+        guard let data = try? JSONEncoder().encode(record) else { return }
+        for group in appGroupCandidates {
+            if let ud = UserDefaults(suiteName: group) {
+                ud.set(data, forKey: Keys.intentOverrideRecord)
+            }
+            if let containerUrl = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) {
+                let fileUrl = containerUrl.appendingPathComponent(intentOverrideFileName)
+                try? data.write(to: fileUrl, options: .atomic)
+            }
+        }
+        UserDefaults.standard.set(data, forKey: Keys.intentOverrideRecord)
+    }
+    
+    static func clearIntentOverrideRecord() {
+        for group in appGroupCandidates {
+            if let ud = UserDefaults(suiteName: group) {
+                ud.removeObject(forKey: Keys.intentOverrideRecord)
+            }
+            if let containerUrl = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) {
+                let fileUrl = containerUrl.appendingPathComponent(intentOverrideFileName)
+                try? FileManager.default.removeItem(at: fileUrl)
+            }
+        }
+        UserDefaults.standard.removeObject(forKey: Keys.intentOverrideRecord)
+    }
+    
+    static func loadIntentOverrideRecord() -> WidgetIntentOverrideRecord? {
+        var candidates: [WidgetIntentOverrideRecord] = []
+        for group in appGroupCandidates {
+            if let containerUrl = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) {
+                let fileUrl = containerUrl.appendingPathComponent(intentOverrideFileName)
+                if FileManager.default.fileExists(atPath: fileUrl.path),
+                   let data = try? Data(contentsOf: fileUrl),
+                   let rec = try? JSONDecoder().decode(WidgetIntentOverrideRecord.self, from: data),
+                   rec.hasAnyOverride {
+                    candidates.append(rec)
+                }
+            }
+            if let ud = UserDefaults(suiteName: group),
+               let data = ud.data(forKey: Keys.intentOverrideRecord),
+               let rec = try? JSONDecoder().decode(WidgetIntentOverrideRecord.self, from: data),
+               rec.hasAnyOverride {
+                candidates.append(rec)
+            }
+        }
+        if let data = UserDefaults.standard.data(forKey: Keys.intentOverrideRecord),
+           let rec = try? JSONDecoder().decode(WidgetIntentOverrideRecord.self, from: data),
+           rec.hasAnyOverride {
+            candidates.append(rec)
+        }
+        return candidates.max(by: { $0.updatedAt < $1.updatedAt })
     }
     
     /// 计算从相伴起始日到指定日期的自然日天数
@@ -306,7 +445,8 @@ final class AppSettings: ObservableObject {
         return max(0, diff)
     }
     
-    // MARK: - 跨进程物理文件直接读写
+    // MARK: - 跨进程统一读写与冲突解决（LWW: lastUpdated）
+    
     static func getSharedFileUrls() -> [URL] {
         var urls: [URL] = []
         for group in appGroupCandidates {
@@ -326,14 +466,148 @@ final class AppSettings: ObservableObject {
     }
     
     static func loadSharedConfigFromFile() -> SharedAppConfig? {
+        var candidates: [SharedAppConfig] = []
         for url in getSharedFileUrls() {
             if FileManager.default.fileExists(atPath: url.path),
                let data = try? Data(contentsOf: url),
                let config = try? JSONDecoder().decode(SharedAppConfig.self, from: data) {
-                return config
+                candidates.append(config)
             }
         }
-        return nil
+        return candidates.max(by: { $0.lastUpdated < $1.lastUpdated })
+    }
+    
+    /// 将单份配置同步写入所有 AppGroup UserDefaults、Standard UserDefaults 与共享 JSON 文件
+    static func writeConfigToAllStores(_ config: SharedAppConfig) {
+        let birthTs = config.birthDateTimestamp
+        let togetherTs = config.togetherDateTimestamp ?? 0
+        let themeRaw = config.themeStyleRaw ?? AppThemeStyle.starlight.rawValue
+        let onboarded = config.hasCompletedOnboarding ?? false
+        let countdownsData = try? JSONEncoder().encode(config.customCountdowns ?? [])
+        
+        for group in appGroupCandidates {
+            if let ud = UserDefaults(suiteName: group) {
+                ud.set(birthTs, forKey: Keys.birthDate)
+                ud.set(config.targetAge, forKey: Keys.targetAge)
+                ud.set(config.userName, forKey: Keys.userName)
+                ud.set(config.customMotto, forKey: Keys.customMotto)
+                ud.set(config.isTogetherEnabled, forKey: Keys.isTogetherEnabled)
+                ud.set(togetherTs, forKey: Keys.togetherDate)
+                ud.set(config.partnerName, forKey: Keys.partnerName)
+                ud.set(themeRaw, forKey: Keys.themeStyle)
+                ud.set(onboarded, forKey: Keys.hasCompletedOnboarding)
+                if let countdownsData { ud.set(countdownsData, forKey: Keys.customCountdowns) }
+                ud.set(config.lastUpdated, forKey: Keys.lastUpdated)
+            }
+        }
+        
+        let standardDefaults = UserDefaults.standard
+        standardDefaults.set(birthTs, forKey: Keys.birthDate)
+        standardDefaults.set(config.targetAge, forKey: Keys.targetAge)
+        standardDefaults.set(config.userName, forKey: Keys.userName)
+        standardDefaults.set(config.customMotto, forKey: Keys.customMotto)
+        standardDefaults.set(config.isTogetherEnabled, forKey: Keys.isTogetherEnabled)
+        standardDefaults.set(togetherTs, forKey: Keys.togetherDate)
+        standardDefaults.set(config.partnerName, forKey: Keys.partnerName)
+        standardDefaults.set(themeRaw, forKey: Keys.themeStyle)
+        standardDefaults.set(onboarded, forKey: Keys.hasCompletedOnboarding)
+        if let countdownsData { standardDefaults.set(countdownsData, forKey: Keys.customCountdowns) }
+        standardDefaults.set(config.lastUpdated, forKey: Keys.lastUpdated)
+        
+        saveSharedConfigToFile(config)
+    }
+    
+    /// 聚合所有存储源（JSON 文件 / AppGroup UserDefaults / Standard UserDefaults），按 lastUpdated 裁决最新快照
+    static func resolveLatestConfig() -> SharedAppConfig {
+        let fileConfig = loadSharedConfigFromFile()
+        let standardDefaults = UserDefaults.standard
+        
+        var bestBirth: Double = 0
+        var bestTargetAge: Int = 0
+        var bestName: String? = nil
+        var bestMotto: String? = nil
+        var bestTogetherEnabled: Bool? = nil
+        var bestTogetherTs: Double = 0
+        var bestPartner: String? = nil
+        var bestTheme: String? = nil
+        var bestOnboarded: Bool? = nil
+        var bestCountdowns: [CustomCountdownEvent]? = nil
+        var bestUpdated: Double = 0
+        var bestSource: String? = nil
+        
+        if let cfg = fileConfig {
+            bestBirth = cfg.birthDateTimestamp
+            bestTargetAge = cfg.targetAge
+            bestName = cfg.userName
+            bestMotto = cfg.customMotto
+            bestTogetherEnabled = cfg.isTogetherEnabled
+            bestTogetherTs = cfg.togetherDateTimestamp ?? 0
+            bestPartner = cfg.partnerName
+            bestTheme = cfg.themeStyleRaw
+            bestOnboarded = cfg.hasCompletedOnboarding
+            bestCountdowns = cfg.customCountdowns
+            bestUpdated = cfg.lastUpdated
+            bestSource = cfg.source ?? ConfigSyncSource.app.rawValue
+        }
+        
+        var stores: [UserDefaults] = []
+        for group in appGroupCandidates {
+            if let ud = UserDefaults(suiteName: group) {
+                stores.append(ud)
+            }
+        }
+        stores.append(standardDefaults)
+        
+        for ud in stores {
+            let udUpdated = ud.double(forKey: Keys.lastUpdated)
+            let udBirth = ud.double(forKey: Keys.birthDate)
+            if udUpdated > bestUpdated || (bestUpdated == 0 && udBirth > 0) {
+                if udBirth > 0 { bestBirth = udBirth }
+                let age = ud.integer(forKey: Keys.targetAge)
+                if (40...120).contains(age) { bestTargetAge = age }
+                if let n = ud.string(forKey: Keys.userName), !n.isEmpty { bestName = n }
+                if let m = ud.string(forKey: Keys.customMotto), !m.isEmpty { bestMotto = m }
+                if ud.object(forKey: Keys.isTogetherEnabled) != nil {
+                    bestTogetherEnabled = ud.bool(forKey: Keys.isTogetherEnabled)
+                }
+                let tTs = ud.double(forKey: Keys.togetherDate)
+                if tTs > 0 { bestTogetherTs = tTs }
+                if let p = ud.string(forKey: Keys.partnerName), !p.isEmpty { bestPartner = p }
+                if let th = ud.string(forKey: Keys.themeStyle), !th.isEmpty { bestTheme = th }
+                if ud.object(forKey: Keys.hasCompletedOnboarding) != nil {
+                    bestOnboarded = ud.bool(forKey: Keys.hasCompletedOnboarding)
+                }
+                if let data = ud.data(forKey: Keys.customCountdowns),
+                   let decoded = try? JSONDecoder().decode([CustomCountdownEvent].self, from: data) {
+                    bestCountdowns = decoded
+                }
+                if udUpdated > bestUpdated { bestUpdated = udUpdated }
+            }
+        }
+        
+        let resolvedBirth: Double = {
+            if bestBirth > 0 { return bestBirth }
+            var comp = DateComponents()
+            comp.year = 2000
+            comp.month = 1
+            comp.day = 1
+            return (Calendar.current.date(from: comp) ?? Date()).timeIntervalSince1970
+        }()
+        
+        return SharedAppConfig(
+            birthDateTimestamp: resolvedBirth,
+            targetAge: (40...120).contains(bestTargetAge) ? bestTargetAge : 80,
+            userName: bestName ?? "探索者",
+            customMotto: bestMotto ?? "向死而生，活在当下每一个瞬间。",
+            isTogetherEnabled: bestTogetherEnabled ?? true,
+            togetherDateTimestamp: bestTogetherTs > 0 ? bestTogetherTs : nil,
+            partnerName: bestPartner ?? "TA",
+            themeStyleRaw: bestTheme ?? AppThemeStyle.starlight.rawValue,
+            hasCompletedOnboarding: bestOnboarded ?? (bestBirth > 0),
+            customCountdowns: bestCountdowns ?? [],
+            lastUpdated: bestUpdated,
+            source: bestSource
+        )
     }
 }
 
@@ -345,81 +619,29 @@ struct SharedResolvedInput {
     let togetherDate: Date?
     let partnerName: String
     let theme: AppThemeStyle
+    let customCountdowns: [CustomCountdownEvent]
+    let lastUpdated: Double
 }
 
-/// 统一读取共享快照（供可配置小组件使用）
+/// 统一读取共享快照（供可配置小组件使用，严格执行「组件级 Intent 覆盖 > 全局共享配置」）
 enum SharedSnapshotReader {
     static func loadResolvedInput(
         customTogetherDateRaw: String? = nil,
         customPartnerName: String? = nil,
         asOf fallbackDate: Date = Date()
     ) -> SharedResolvedInput {
-        let sharedConfig = AppSettings.loadSharedConfigFromFile()
+        let cfg = AppSettings.resolveLatestConfig()
         
-        var udBirth: Double = 0
-        var udTargetAge: Int = 0
-        var udTogetherEnabled: Bool? = nil
-        var udTogetherTs: Double = 0
-        var udPartner: String? = nil
-        var udThemeRaw: String? = sharedConfig?.themeStyleRaw
-        
-        for group in AppSettings.appGroupCandidates {
-            if let ud = UserDefaults(suiteName: group) {
-                if udBirth == 0 { udBirth = ud.double(forKey: AppSettings.Keys.birthDate) }
-                if udTargetAge == 0 { udTargetAge = ud.integer(forKey: AppSettings.Keys.targetAge) }
-                if udTogetherEnabled == nil && ud.object(forKey: AppSettings.Keys.isTogetherEnabled) != nil {
-                    udTogetherEnabled = ud.bool(forKey: AppSettings.Keys.isTogetherEnabled)
-                }
-                if udTogetherTs == 0 { udTogetherTs = ud.double(forKey: AppSettings.Keys.togetherDate) }
-                if udPartner == nil { udPartner = ud.string(forKey: AppSettings.Keys.partnerName) }
-                if udThemeRaw == nil { udThemeRaw = ud.string(forKey: AppSettings.Keys.themeStyle) }
-            }
-        }
-        
-        let standardDefaults = UserDefaults.standard
-        if udBirth == 0 { udBirth = standardDefaults.double(forKey: AppSettings.Keys.birthDate) }
-        if udTargetAge == 0 { udTargetAge = standardDefaults.integer(forKey: AppSettings.Keys.targetAge) }
-        if udTogetherEnabled == nil && standardDefaults.object(forKey: AppSettings.Keys.isTogetherEnabled) != nil {
-            udTogetherEnabled = standardDefaults.bool(forKey: AppSettings.Keys.isTogetherEnabled)
-        }
-        if udTogetherTs == 0 { udTogetherTs = standardDefaults.double(forKey: AppSettings.Keys.togetherDate) }
-        if udPartner == nil { udPartner = standardDefaults.string(forKey: AppSettings.Keys.partnerName) }
-        if udThemeRaw == nil { udThemeRaw = standardDefaults.string(forKey: AppSettings.Keys.themeStyle) }
-        
-        let resolvedBirthDate: Date = {
-            if let cfg = sharedConfig, cfg.birthDateTimestamp > 0 {
-                return Date(timeIntervalSince1970: cfg.birthDateTimestamp)
-            }
-            if udBirth > 0 {
-                return Date(timeIntervalSince1970: udBirth)
-            }
-            var comp = DateComponents()
-            comp.year = 2000
-            comp.month = 1
-            comp.day = 1
-            return Calendar.current.date(from: comp) ?? fallbackDate
-        }()
-        
-        let resolvedTargetAge: Int = {
-            if let cfg = sharedConfig, (40...120).contains(cfg.targetAge) {
-                return cfg.targetAge
-            }
-            if (40...120).contains(udTargetAge) {
-                return udTargetAge
-            }
-            return 80
-        }()
+        let resolvedBirthDate = Date(timeIntervalSince1970: cfg.birthDateTimestamp)
+        let resolvedTargetAge = (40...120).contains(cfg.targetAge) ? cfg.targetAge : 80
         
         let parsedCustomTogether = customTogetherDateRaw.flatMap { LifeCalculator.parseFlexibleDate($0) }
         let resolvedTogetherDate: Date? = {
             if let custom = parsedCustomTogether {
                 return custom
             }
-            if let cfg = sharedConfig, let ts = cfg.togetherDateTimestamp, ts > 0 {
+            if let ts = cfg.togetherDateTimestamp, ts > 0 {
                 return Date(timeIntervalSince1970: ts)
-            }
-            if udTogetherTs > 0 {
-                return Date(timeIntervalSince1970: udTogetherTs)
             }
             return nil
         }()
@@ -428,26 +650,20 @@ enum SharedSnapshotReader {
             if parsedCustomTogether != nil {
                 return true
             }
-            if let cfg = sharedConfig {
-                return cfg.isTogetherEnabled
-            }
-            return udTogetherEnabled ?? (resolvedTogetherDate != nil)
+            return cfg.isTogetherEnabled
         }()
         
         let resolvedPartnerName: String = {
             if let custom = customPartnerName?.trimmingCharacters(in: .whitespacesAndNewlines), !custom.isEmpty {
                 return custom
             }
-            if let cfg = sharedConfig, !cfg.partnerName.isEmpty {
+            if !cfg.partnerName.isEmpty {
                 return cfg.partnerName
-            }
-            if let up = udPartner, !up.isEmpty {
-                return up
             }
             return "TA"
         }()
         
-        let resolvedTheme = udThemeRaw.flatMap { AppThemeStyle(rawValue: $0) } ?? .starlight
+        let resolvedTheme = cfg.themeStyleRaw.flatMap { AppThemeStyle(rawValue: $0) } ?? .starlight
         
         return SharedResolvedInput(
             birthDate: resolvedBirthDate,
@@ -455,7 +671,9 @@ enum SharedSnapshotReader {
             isTogetherEnabled: resolvedTogetherEnabled,
             togetherDate: resolvedTogetherDate,
             partnerName: resolvedPartnerName,
-            theme: resolvedTheme
+            theme: resolvedTheme,
+            customCountdowns: cfg.customCountdowns ?? [],
+            lastUpdated: cfg.lastUpdated
         )
     }
     

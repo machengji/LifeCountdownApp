@@ -51,7 +51,11 @@ struct ContentView: View {
         }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .active {
+                settings.syncFromSharedIfNewer()
                 settings.notifyWidgetReload()
+            } else if newPhase == .inactive || newPhase == .background {
+                // 切回桌面瞬间立刻冲刷未落盘的防抖改动，防止小组件读到旧值
+                settings.flushPendingPersistIfNeeded()
             }
         }
         .sheet(isPresented: $showOnboarding) {
