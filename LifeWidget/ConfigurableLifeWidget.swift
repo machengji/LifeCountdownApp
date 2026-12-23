@@ -140,7 +140,7 @@ struct ConfigurableLifeWidgetEntryView: View {
         Group {
             switch family {
             case .systemSmall:
-                if entry.focusMode != .lifeOnly, let togetherDays = entry.snapshot.togetherDays {
+                if entry.focusMode == .togetherFocus, let togetherDays = entry.snapshot.togetherDays {
                     togetherSmallGlassView(days: togetherDays)
                 } else {
                     SmallWidgetView(
